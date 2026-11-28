@@ -191,7 +191,7 @@ function BannerContent({
             playing={playing}
             badgeGap={badge?.shape}
             onCoverError={handleCoverError}
-            fallback={<Icon name={SONORA_ICONS.audioLines} className="size-3" />}
+            fallback={<Icon name={SONORA_ICONS.sonora} className="size-3" />}
           />
         </OpenSonoraButton>
         <MarqueeText

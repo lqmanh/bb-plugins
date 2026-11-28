@@ -5,12 +5,13 @@ export const FOCUS_RING_CLASS_NAME =
 /** Plugin-owned icons declared in `bb.branding.experimental_icons`. */
 export const SONORA_ICONS = {
   appleMusic: "sonora/apple-music",
-  audioLines: "sonora/audio-lines",
   bug: "sonora/bug",
   deezer: "sonora/deezer",
   jellyfin: "sonora/jellyfin",
+  plex: "sonora/plex",
   skipBack: "sonora/skip-back",
   skipForward: "sonora/skip-forward",
+  sonora: "sonora/sonora",
   spotify: "sonora/spotify",
   subsonic: "sonora/subsonic",
   tidal: "sonora/tidal",

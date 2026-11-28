@@ -61,7 +61,7 @@ function renderPlayer(
 }
 
 function sonoraGlyph(slot: RenderedSlot): Element | null {
-  return slot.container.querySelector(`[data-icon="${SONORA_ICONS.audioLines}"]`);
+  return slot.container.querySelector(`[data-icon="${SONORA_ICONS.sonora}"]`);
 }
 
 function focusedPrompt(): HTMLTextAreaElement {

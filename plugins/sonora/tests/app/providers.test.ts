@@ -8,6 +8,10 @@ describe("providerBadge", () => {
     expect(providerBadge(badge.provider)).toEqual(badge);
   });
 
+  it("maps a further account to its provider's badge", () => {
+    expect(providerBadge("jellyfin-18c2f3a")?.provider).toBe("jellyfin");
+  });
+
   it.each(NO_BADGE_PROVIDERS)("has no badge for $name", ({ provider }) => {
     expect(providerBadge(provider)).toBeNull();
   });

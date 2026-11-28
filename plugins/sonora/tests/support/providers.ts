@@ -51,6 +51,14 @@ export const PROVIDER_BADGES: readonly ProviderBadgeInfo[] = [
     plate: "surface",
   },
   {
+    provider: "plex",
+    label: "Plex",
+    icon: "sonora/plex",
+    color: "#E5A00D",
+    shape: "round",
+    plate: "surface",
+  },
+  {
     provider: "subsonic",
     label: "Subsonic",
     icon: "sonora/subsonic",

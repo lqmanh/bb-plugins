@@ -16,15 +16,16 @@
     "name": "Sonora",
     "description": "Show what Sonora is playing, in BB.",
     "branding": {
-      "icon": "./icons/audio-lines.svg",
+      "icon": "./icons/sonora.svg",
       "experimental_icons": {
         "apple-music": "./icons/applemusic.svg",
-        "audio-lines": "./icons/audio-lines.svg",
         "bug": "./icons/bug.svg",
         "deezer": "./icons/deezer.svg",
         "jellyfin": "./icons/jellyfin.svg",
+        "plex": "./icons/plex.svg",
         "skip-back": "./icons/skip-back.svg",
         "skip-forward": "./icons/skip-forward.svg",
+        "sonora": "./icons/sonora.svg",
         "spotify": "./icons/spotify.svg",
         "subsonic": "./icons/subsonic.svg",
         "tidal": "./icons/tidal.svg",

@@ -199,7 +199,7 @@ export function NowPlayingBody({ surface }: { surface: PlayerSurface }) {
             >
               {coverUrl === null ? (
                 <Icon
-                  name={SONORA_ICONS.audioLines}
+                  name={SONORA_ICONS.sonora}
                   aria-hidden="true"
                   className="size-5"
                 />

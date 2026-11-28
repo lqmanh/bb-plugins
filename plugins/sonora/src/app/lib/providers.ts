@@ -18,7 +18,8 @@ export interface ProviderBadgeInfo {
 /**
  * Icons and brand colors come from Simple Icons 16.37.0. Its SVGs are
  * monochrome; each color is the `hex` field in its `data/simple-icons.json`.
- * Subsonic's icon and color come from Sonora's app assets instead.
+ * Subsonic's and Plex's icons and colors come from Sonora's app assets instead,
+ * since Simple Icons has no Subsonic and only Plex's wordmark.
  */
 const BADGES: Record<string, ProviderBadgeInfo> = {
   spotify: {
@@ -69,6 +70,14 @@ const BADGES: Record<string, ProviderBadgeInfo> = {
     shape: "round",
     plate: "surface",
   },
+  plex: {
+    provider: "plex",
+    label: "Plex",
+    icon: SONORA_ICONS.plex,
+    color: "#E5A00D",
+    shape: "round",
+    plate: "surface",
+  },
   subsonic: {
     provider: "subsonic",
     label: "Subsonic",
@@ -81,8 +90,10 @@ const BADGES: Record<string, ProviderBadgeInfo> = {
 
 /** The badge for a supported provider, or none for local/unknown providers. */
 export function providerBadge(provider: string | null): ProviderBadgeInfo | null {
-  if (provider === null || !Object.hasOwn(BADGES, provider)) return null;
-  return BADGES[provider] ?? null;
+  if (provider === null) return null;
+  // Sonora names a provider's further accounts `<provider>-<suffix>`.
+  const kind = provider.split("-", 1)[0] ?? provider;
+  return Object.hasOwn(BADGES, kind) ? (BADGES[kind] ?? null) : null;
 }
 
 const PROVIDER_CYCLE: readonly (string | null)[] = [

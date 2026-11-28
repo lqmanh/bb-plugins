@@ -24,7 +24,7 @@ export default definePluginApp((app) => {
     kind: "disclosure",
     id: "now-playing",
     label: "Sonora",
-    icon: SONORA_ICONS.audioLines,
+    icon: SONORA_ICONS.sonora,
     component: NowPlayingDisclosure,
   });
   app.slots.experimental_threadContextCardSection({
