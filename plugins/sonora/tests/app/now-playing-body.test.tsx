@@ -837,19 +837,13 @@ describe("Sonora volume", () => {
     await advance(COMMIT_DELAY_MS);
     expect(control).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(slot.getByRole("button", { name: "Volume down" }));
-    fireEvent.click(slot.getByRole("button", { name: "Volume down" }));
-    fireEvent.click(slot.getByRole("button", { name: "Volume up" }));
-    await advance(COMMIT_DELAY_MS);
-    expect(control).toHaveBeenCalledTimes(3);
-    expect(control).toHaveBeenLastCalledWith({ action: "volume", level: 55 });
-
     bar.focus();
     fireEvent.keyDown(bar, { key: "ArrowRight" });
-    expect(level()).toBe("60%");
+    fireEvent.keyDown(bar, { key: "ArrowRight" });
+    expect(level()).toBe("70%");
     await advance(COMMIT_DELAY_MS);
-    expect(control).toHaveBeenCalledTimes(4);
-    expect(control).toHaveBeenLastCalledWith({ action: "volume", level: 60 });
+    expect(control).toHaveBeenCalledTimes(3);
+    expect(control).toHaveBeenLastCalledWith({ action: "volume", level: 70 });
   });
 
   it("labels the value under the pointer on hover and hides it at rest", async () => {
@@ -908,8 +902,7 @@ describe("Sonora volume", () => {
       const { speaker, shows } = volumeParts(slot);
 
       if (act === "step") {
-        fireEvent.pointerEnter(speaker);
-        fireEvent.click(slot.getByRole("button", { name: "Volume down" }));
+        fireEvent.wheel(speaker, { deltaY: 50 });
       } else {
         doubleClick(speaker);
       }

@@ -206,13 +206,7 @@ export const VolumeControl = memo(function VolumeControl({
             : "pointer-events-none translate-y-1 opacity-0"
         }`}
       >
-        <div className="flex w-40 items-center gap-2 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md">
-          <IconButton
-            label="Volume down"
-            onClick={() => changeLevel(level - VOLUME_STEP)}
-          >
-            <Icon name={SONORA_ICONS.volumeDown} aria-hidden="true" className="size-4" />
-          </IconButton>
+        <div className="sonora-volume-popover flex w-32 items-center rounded-md border border-border p-2 text-popover-foreground shadow-md backdrop-blur-xs">
           <Slider
             value={level}
             max={100}
@@ -225,9 +219,6 @@ export const VolumeControl = memo(function VolumeControl({
             activeHeight={6}
             className="min-w-0 flex-1"
           />
-          <IconButton label="Volume up" onClick={() => changeLevel(level + VOLUME_STEP)}>
-            <Icon name={SONORA_ICONS.volumeUp} aria-hidden="true" className="size-4" />
-          </IconButton>
         </div>
       </div>
     </div>

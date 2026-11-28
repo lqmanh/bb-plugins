@@ -13,6 +13,15 @@
   --sonora-banner-height: 48px;
 }
 
+/* The popover matches the wash's translucency, blurred so the player behind it can't compete. */
+.sonora-volume-popover {
+  background-color: color-mix(
+    in oklab,
+    var(--popover) calc(var(--sonora-backdrop-wash-opacity) * 100%),
+    transparent
+  );
+}
+
 .sonora-backdrop-wash {
   background-color: color-mix(
     in oklab,
