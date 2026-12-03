@@ -11,8 +11,8 @@ import { LavaCanvas } from "./components/lava-canvas.tsx";
 import { MarqueeText } from "./components/marquee.tsx";
 import { OpenSonoraButton } from "./components/open-sonora-button.tsx";
 import { PlaybackControls } from "./components/playback-controls.tsx";
-import { Record } from "./components/record.tsx";
 import { SeekBar } from "./components/seek-bar.tsx";
+import { VinylRecord } from "./components/vinyl-record.tsx";
 import { SONORA_ICONS } from "./lib/constants.ts";
 import { useCoverSource } from "./lib/cover.ts";
 import { useDebugMode, useDebugProvider } from "./lib/debug.ts";
@@ -186,7 +186,7 @@ function BannerContent({
           placement="banner"
           className="size-7 shrink-0 rounded-full"
         >
-          <Record
+          <VinylRecord
             cover={cover}
             playing={playing}
             badgeGap={badge?.shape}
@@ -213,13 +213,14 @@ function BannerContent({
         <PlaybackControls state={state} position={shown} control={control} />
       </div>
 
-      {/* Inset by the corner radius so the banner's rounded corners never clip the ends. */}
+      {/* Inset by the corner radius so the ends aren't clipped; the compact band keeps it off the controls. */}
       <SeekBar
         current={shown}
         duration={track.duration}
         onSeek={seek}
         onScrub={setScrub}
         align="end"
+        crossAxis={8}
         className="absolute inset-x-2 bottom-0 z-10"
       />
     </div>

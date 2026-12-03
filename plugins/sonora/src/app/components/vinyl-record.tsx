@@ -23,7 +23,7 @@ const RECORD_OPTIONS: KeyframeAnimationOptions = {
  * The spindle hole and the badge's gap are cut out with masks (`.sonora-record`
  * in app.css), so whatever is behind the record shows through.
  */
-export function Record({
+export function VinylRecord({
   cover,
   playing,
   badgeGap,

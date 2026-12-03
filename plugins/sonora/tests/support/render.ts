@@ -30,10 +30,10 @@ export function cover(container: ParentNode): Element {
   return element;
 }
 
-/** Pin a slider track's width so pointer math is deterministic. */
-export function mockBarTrack(root: ParentNode): HTMLElement {
+/** Pin a slider track's box so pointer math is deterministic. */
+export function mockSliderTrack(root: ParentNode): HTMLElement {
   const track = root.querySelector(".sonora-slider-track");
   if (!(track instanceof HTMLElement)) throw new Error("slider track was not rendered");
-  vi.spyOn(track, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 200, 4));
+  vi.spyOn(track, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 200, 200));
   return track;
 }

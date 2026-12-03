@@ -3,7 +3,7 @@ import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import "./app.css";
 import { SONORA_ICONS } from "./lib/constants.ts";
 import { NowPlayingBanner } from "./now-playing-banner.tsx";
-import { NowPlayingContextCard } from "./now-playing-card.tsx";
+import { NowPlayingContextCard } from "./now-playing-context-card.tsx";
 import { NowPlayingDisclosure } from "./now-playing-disclosure.tsx";
 import { ThreadBackdrop } from "./thread-backdrop.tsx";
 

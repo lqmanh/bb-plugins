@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlaybackControls } from "../../src/app/components/playback-controls.tsx";
 import { SeekBar, type SeekBarProps } from "../../src/app/components/seek-bar.tsx";
 import { COMMIT_DELAY_MS } from "../../src/app/lib/trailing-commit.ts";
-import { advance, mockBarTrack } from "../support/render.ts";
+import { advance, mockSliderTrack } from "../support/render.ts";
 
 beforeEach(() => {
   installTestPluginRuntime();
@@ -100,7 +100,7 @@ function renderSeekBar(overrides: Partial<SeekBarProps> = {}) {
     />,
   );
   const slider = within(view.container).getByRole("slider");
-  const track = mockBarTrack(view.container);
+  const track = mockSliderTrack(view.container);
   return { view, slider, track, onSeek, onScrub };
 }
 

@@ -40,7 +40,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// The player itself is covered in now-playing-body.test.tsx.
+// The player itself is covered in player.test.tsx.
 describe("Sonora thread context card", () => {
   it("renders nothing when the context card setting is off", async () => {
     const slot = await renderCard({ contextCard: false });

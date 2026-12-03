@@ -9,11 +9,8 @@ import {
 
 import { FOCUS_RING_CLASS_NAME } from "../lib/constants.ts";
 
-/** Tall enough to hit without aiming at the thin line. */
-const HIT_AREA_HEIGHT = 8;
-
 /** The only per-surface colors; the shared rules apply the opacities. */
-const BAR_TONES = {
+const SLIDER_TONES = {
   banner: { track: "var(--border)", fill: "var(--card-foreground)" },
   card: { track: "var(--border)", fill: "var(--popover-foreground)" },
   sidebar: { track: "var(--sidebar-border)", fill: "var(--sidebar-foreground)" },
@@ -36,12 +33,15 @@ export interface SliderProps {
   formatLabel(value: number): string;
   ariaLabel: string;
   className?: string;
-  /** Which surface's border and foreground pair the bar draws from. */
-  tone?: keyof typeof BAR_TONES;
-  restHeight?: number;
-  activeHeight?: number;
-  /** Center the line in the hit area, or pin it to the bottom. */
+  /** Which surface's border and foreground pair the slider draws from. */
+  tone?: keyof typeof SLIDER_TONES;
+  restThickness?: number;
+  activeThickness?: number;
+  /** The hit band across the track; defaults to activeThickness + 16. */
+  crossAxis?: number;
+  /** Horizontal only: center the line in the hit area, or pin it to the bottom. */
   align?: "center" | "end";
+  orientation?: "horizontal" | "vertical";
 }
 
 /**
@@ -59,9 +59,11 @@ export function Slider({
   ariaLabel,
   className,
   tone = "banner",
-  restHeight = 2,
-  activeHeight = 4,
+  restThickness = 2,
+  activeThickness = 4,
+  crossAxis,
   align = "center",
+  orientation = "horizontal",
 }: SliderProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragValueRef = useRef<number | null>(null);
@@ -72,31 +74,44 @@ export function Slider({
   const [preview, setPreview] = useState<number | null>(null);
 
   const end = Math.round(max);
+  const vertical = orientation === "vertical";
   const displayed = preview ?? value;
   const ratio = max > 0 ? clamp(displayed / max, 0, 1) : 0;
   const active = dragging || focused || hoverRatio !== null;
-  // Changes the bar makes on its own glide; dragging and the keyboard preview track instantly.
+  const thickness = active ? activeThickness : restThickness;
+  const crossAxisSize = crossAxis ?? activeThickness + 16;
+  const placementClassName = vertical
+    ? "h-full items-center justify-center"
+    : align === "end"
+      ? "items-end"
+      : "items-center";
+  // Changes the slider makes on its own glide; dragging and the keyboard preview track instantly.
   const ease = !dragging && preview === null;
   const labelRatio = dragging ? ratio : hoverRatio;
   const labelText =
     labelRatio === null ? null : formatLabel(dragging ? displayed : labelRatio * max);
   const easeClass = ease ? "sonora-slider-ease" : "";
 
-  function ratioAt(clientX: number): number {
+  function ratioAt(clientX: number, clientY: number): number {
     const rect = trackRef.current?.getBoundingClientRect();
-    if (rect === undefined || rect.width <= 0) return 0;
+    if (rect === undefined) return 0;
+    if (vertical) {
+      if (rect.height <= 0) return 0;
+      return clamp(1 - (clientY - rect.top) / rect.height, 0, 1);
+    }
+    if (rect.width <= 0) return 0;
     return clamp((clientX - rect.left) / rect.width, 0, 1);
   }
 
-  function valueAt(clientX: number): number {
-    return clamp(Math.round(ratioAt(clientX) * max), 0, end);
+  function valueAt(clientX: number, clientY: number): number {
+    return clamp(Math.round(ratioAt(clientX, clientY) * max), 0, end);
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
     // A click or drag never moves focus; only Tab does.
     event.preventDefault();
-    const next = valueAt(event.clientX);
+    const next = valueAt(event.clientX, event.clientY);
     dragValueRef.current = next;
     pointerOverRef.current = true;
     setDragging(true);
@@ -111,7 +126,7 @@ export function Slider({
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     pointerOverRef.current = true;
     if (dragging) return;
-    setHoverRatio(ratioAt(event.clientX));
+    setHoverRatio(ratioAt(event.clientX, event.clientY));
   }
 
   function handlePointerLeave() {
@@ -124,9 +139,11 @@ export function Slider({
     let target: number;
     switch (event.key) {
       case "ArrowLeft":
+      case "ArrowDown":
         target = clamp(base - step, 0, end);
         break;
       case "ArrowRight":
+      case "ArrowUp":
         target = clamp(base + step, 0, end);
         break;
       case "Home":
@@ -149,7 +166,7 @@ export function Slider({
     if (!dragging) return;
 
     const handleMove = (event: PointerEvent) => {
-      const next = valueAt(event.clientX);
+      const next = valueAt(event.clientX, event.clientY);
       dragValueRef.current = next;
       setPreview(next);
       onPreview?.(next);
@@ -159,7 +176,9 @@ export function Slider({
       dragValueRef.current = null;
       setDragging(false);
       setPreview(null);
-      setHoverRatio(pointerOverRef.current ? ratioAt(event.clientX) : null);
+      setHoverRatio(
+        pointerOverRef.current ? ratioAt(event.clientX, event.clientY) : null,
+      );
       onPreview?.(null);
       if (commit && next !== null) onChange(next, "pointer");
     };
@@ -188,21 +207,20 @@ export function Slider({
       role="slider"
       tabIndex={0}
       aria-label={ariaLabel}
-      aria-orientation="horizontal"
+      aria-orientation={orientation}
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={Math.floor(displayed)}
       aria-valuetext={formatLabel(displayed)}
       style={
         {
-          height: HIT_AREA_HEIGHT,
-          "--sonora-slider-track-color": BAR_TONES[tone].track,
-          "--sonora-slider-color": BAR_TONES[tone].fill,
+          width: vertical ? crossAxisSize : undefined,
+          height: vertical ? undefined : crossAxisSize,
+          "--sonora-slider-track-color": SLIDER_TONES[tone].track,
+          "--sonora-slider-color": SLIDER_TONES[tone].fill,
         } as CSSProperties
       }
-      className={`flex cursor-pointer touch-none select-none ${FOCUS_RING_CLASS_NAME} ${
-        align === "end" ? "items-end" : "items-center"
-      } ${className ?? ""}`}
+      className={`flex cursor-pointer touch-none select-none ${FOCUS_RING_CLASS_NAME} ${placementClassName} ${className ?? ""}`}
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={handlePointerDown}
       onPointerEnter={handlePointerEnter}
@@ -214,26 +232,35 @@ export function Slider({
     >
       <div
         ref={trackRef}
-        style={{ height: active ? activeHeight : restHeight }}
-        className="sonora-slider-track relative w-full rounded-full"
+        style={vertical ? { width: thickness } : { height: thickness }}
+        className={`sonora-slider-track relative rounded-full ${
+          vertical ? "h-full" : "w-full"
+        }`}
       >
         <div
-          className={`sonora-slider-fill absolute inset-y-0 left-0 rounded-full ${easeClass}`}
-          style={{ width: `${ratio * 100}%` }}
+          className={`sonora-slider-fill absolute rounded-full ${easeClass} ${
+            vertical ? "inset-x-0 bottom-0" : "inset-y-0 left-0"
+          }`}
+          style={vertical ? { height: `${ratio * 100}%` } : { width: `${ratio * 100}%` }}
         />
         {active ? (
           <span
-            className={`sonora-slider-knob pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-xs ${easeClass}`}
-            style={{ left: `${ratio * 100}%` }}
+            className={`sonora-slider-knob pointer-events-none absolute size-2.5 -translate-x-1/2 rounded-full shadow-xs ${easeClass} ${
+              vertical ? "left-1/2 translate-y-1/2" : "top-1/2 -translate-y-1/2"
+            }`}
+            style={vertical ? { bottom: `${ratio * 100}%` } : { left: `${ratio * 100}%` }}
           />
         ) : null}
         {labelRatio === null ? null : (
           <span
-            className="pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-sm bg-popover px-1.5 py-0.5 text-2xs text-popover-foreground shadow-xs"
-            style={{
-              left: `${labelRatio * 100}%`,
-              transform: "translateX(-50%)",
-            }}
+            className={`pointer-events-none absolute whitespace-nowrap rounded-sm bg-popover px-1.5 py-0.5 text-2xs text-popover-foreground shadow-xs ${
+              vertical ? "left-full ml-1" : "bottom-full mb-1"
+            }`}
+            style={
+              vertical
+                ? { bottom: `${labelRatio * 100}%`, transform: "translateY(50%)" }
+                : { left: `${labelRatio * 100}%`, transform: "translateX(-50%)" }
+            }
           >
             {labelText}
           </span>

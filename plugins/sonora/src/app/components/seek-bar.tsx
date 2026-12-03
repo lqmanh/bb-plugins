@@ -9,7 +9,7 @@ export const KEY_SEEK_SECONDS = 5;
 
 export interface SeekBarProps extends Pick<
   SliderProps,
-  "className" | "tone" | "restHeight" | "activeHeight" | "align"
+  "className" | "tone" | "restThickness" | "activeThickness" | "crossAxis" | "align"
 > {
   /** The displayed position in seconds: the shared clock or a scrub preview. */
   current: number;

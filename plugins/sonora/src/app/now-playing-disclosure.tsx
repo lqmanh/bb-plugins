@@ -1,5 +1,5 @@
-import { NowPlayingBody } from "./components/now-playing-body.tsx";
+import { Player } from "./components/player.tsx";
 
 export function NowPlayingDisclosure() {
-  return <NowPlayingBody surface="sidebar" />;
+  return <Player surface="sidebar" />;
 }

@@ -13,7 +13,7 @@ export const HIDE_DELAY_MS = 200;
 const WHEEL_NOTCH_PX = 50;
 
 /**
- * The speaker and its hover bar. The shared optimistic read owns the level;
+ * The speaker and its hover slider. The shared optimistic read owns the level;
  * this only holds a level still being adjusted, and an unmute waiting for
  * Sonora to report the level it restores.
  */
@@ -26,10 +26,10 @@ export const VolumeControl = memo(function VolumeControl({
   control(input: PlaybackControl): Promise<boolean>;
   className?: string;
 }) {
-  const [adjusting, setAdjusting] = useState<number | null>(null);
+  const [pendingLevel, setPendingLevel] = useState<number | null>(null);
   const [unmutePending, setUnmutePending] = useState(false);
   const [open, setOpen] = useState(false);
-  const level = adjusting ?? volume;
+  const level = pendingLevel ?? volume;
   const muted = level === 0 && !unmutePending;
   // The wheel listener is bound once, so it reads the level from here.
   const levelRef = useRef(level);
@@ -47,7 +47,7 @@ export const VolumeControl = memo(function VolumeControl({
   const { schedule, commitNow, cancel } = useTrailingCommit({
     commit: (value) => {
       void control({ action: "volume", level: value }).finally(() =>
-        setAdjusting((current) => (current === value ? null : current)),
+        setPendingLevel((current) => (current === value ? null : current)),
       );
     },
     flushOnUnmount: true,
@@ -56,7 +56,7 @@ export const VolumeControl = memo(function VolumeControl({
   const changeLevel = useCallback(
     (next: number, immediate = false) => {
       const value = clamp(Math.round(next), 0, 100);
-      setAdjusting(value);
+      setPendingLevel(value);
       setUnmutePending(false);
       if (immediate) commitNow(value);
       else schedule(value);
@@ -64,7 +64,7 @@ export const VolumeControl = memo(function VolumeControl({
     [commitNow, schedule],
   );
 
-  const handleBarChange = useCallback(
+  const handleVolumeChange = useCallback(
     (value: number, source: SliderChangeSource) =>
       changeLevel(value, source === "pointer"),
     [changeLevel],
@@ -72,7 +72,7 @@ export const VolumeControl = memo(function VolumeControl({
 
   const toggleMute = () => {
     cancel();
-    setAdjusting(null);
+    setPendingLevel(null);
     if (!muted) {
       void control({ action: "mute", muted: true });
       return;
@@ -200,24 +200,24 @@ export const VolumeControl = memo(function VolumeControl({
       <div
         aria-hidden={!open}
         inert={!open}
-        className={`absolute bottom-full left-0 z-20 pb-1.5 transition-[opacity,transform] duration-100 ease-out ${
+        className={`absolute bottom-full left-0 z-20 pb-1 transition-[opacity,transform] duration-100 ease-out ${
           open
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none translate-y-1 opacity-0"
         }`}
       >
-        <div className="sonora-volume-popover flex w-32 items-center rounded-md border border-border p-2 text-popover-foreground shadow-md backdrop-blur-xs">
+        <div className="sonora-volume-popover h-16 w-fit rounded-md border border-border py-2 shadow-md backdrop-blur-xs">
           <Slider
             value={level}
             max={100}
             step={VOLUME_STEP}
-            onChange={handleBarChange}
+            onChange={handleVolumeChange}
             formatLabel={(value) => `${Math.round(value)}%`}
             ariaLabel="Volume"
+            orientation="vertical"
             tone="card"
-            restHeight={4}
-            activeHeight={6}
-            className="min-w-0 flex-1"
+            restThickness={4}
+            activeThickness={6}
           />
         </div>
       </div>

@@ -167,7 +167,11 @@ html[data-sonora-backdrop] #thread-detail-timeline-panel [data-page-scroll-viewp
  * track/fill color pair instead of each surface naming three colors.
  */
 .sonora-slider-track {
-  background-color: color-mix(in oklab, var(--sonora-slider-track-color) 50%, transparent);
+  background-color: color-mix(
+    in oklab,
+    var(--sonora-slider-track-color) 50%,
+    transparent
+  );
 }
 
 .sonora-slider-fill {
@@ -179,22 +183,15 @@ html[data-sonora-backdrop] #thread-detail-timeline-panel [data-page-scroll-viewp
 }
 
 /*
- * Input moves the bar instantly; changes the bar makes on its own (clock
+ * Input moves the slider instantly; changes the slider makes on its own (clock
  * corrections, steps, reported levels) glide, on the same timing as the
  * thickening so the two read as one motion.
  */
 .sonora-slider-track,
 .sonora-slider-ease {
+  transition-property: width, height, left, bottom;
   transition-duration: 200ms;
   transition-timing-function: ease-out;
-}
-
-.sonora-slider-track {
-  transition-property: height;
-}
-
-.sonora-slider-ease {
-  transition-property: width, left;
 }
 
 @media (prefers-reduced-motion: reduce) {

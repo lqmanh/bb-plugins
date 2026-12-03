@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NowPlayingBody } from "../../src/app/components/now-playing-body.tsx";
+import { Player } from "../../src/app/components/player.tsx";
 import { HIDE_DELAY_MS } from "../../src/app/components/volume-control.tsx";
 import { SONORA_ICONS } from "../../src/app/lib/constants.ts";
 import { DEBUG_STORAGE_KEY, isDebugMode, setDebugMode } from "../../src/app/lib/debug.ts";
@@ -30,7 +30,7 @@ import {
   backdropCovers,
   backdropImages,
   cover,
-  mockBarTrack,
+  mockSliderTrack,
   settle,
 } from "../support/render.ts";
 import { renderNowPlayingSlot, unmountSlot, unmountSlots } from "../support/slot.ts";
@@ -49,15 +49,15 @@ const NO_BADGE_CASES = NO_BADGE_PROVIDERS.map(({ name, provider }) => ({
   make: () => playing({ provider }),
 }));
 
-function Player() {
-  return <NowPlayingBody surface="sidebar" />;
-}
-
 function renderPlayer(
   nowPlaying: RpcHandler,
   control?: ControlHandler,
 ): Promise<RenderedSlot> {
-  return renderNowPlayingSlot({ component: Player }, {}, { nowPlaying, control });
+  return renderNowPlayingSlot(
+    { component: Player },
+    { surface: "sidebar" },
+    { nowPlaying, control },
+  );
 }
 
 function sonoraGlyph(slot: RenderedSlot): Element | null {
@@ -528,7 +528,7 @@ describe("Sonora player", () => {
     );
     const slot = await renderPlayer(() => playing({ position: 42 }), control);
     const slider = slot.getByRole("slider", { name: "Seek" });
-    mockBarTrack(slider);
+    mockSliderTrack(slider);
 
     fireEvent.pointerDown(slider, { button: 0, clientX: 200 });
     fireEvent.pointerUp(slider);
@@ -583,7 +583,7 @@ describe("Sonora player", () => {
 
     slot.rerender(null);
     await advance(5_000);
-    slot.rerender(<Player />);
+    slot.rerender(<Player surface="sidebar" />);
     await settle();
 
     expectPlaybackTime(slot, "0:57", "3:33");
@@ -730,13 +730,16 @@ describe("Sonora player", () => {
   });
 });
 
+function volumeSlider(slot: RenderedSlot): HTMLElement {
+  return slot.getByRole("slider", { name: "Volume" });
+}
+
 function volumeParts(slot: RenderedSlot) {
   const speaker = slot.getByRole("button", { name: "Volume" });
   return {
     speaker,
     open: () => speaker.getAttribute("aria-expanded") === "true",
-    level: () =>
-      slot.getByRole("slider", { name: "Volume" }).getAttribute("aria-valuetext"),
+    level: () => volumeSlider(slot).getAttribute("aria-valuetext"),
     shows: (icon: string) => speaker.querySelector(`[data-icon="${icon}"]`) !== null,
   };
 }
@@ -818,8 +821,9 @@ describe("Sonora volume", () => {
     const slot = await renderPlayer(() => playing({ volume: 70 }), control);
     const { speaker, level } = volumeParts(slot);
     fireEvent.pointerEnter(speaker);
-    const bar = slot.getByRole("slider", { name: "Volume" });
-    mockBarTrack(bar);
+    const slider = volumeSlider(slot);
+    expect(slider.getAttribute("aria-orientation")).toBe("vertical");
+    mockSliderTrack(slider);
 
     // A trackpad's small deltas add up to one step; a sideways swipe is ignored.
     fireEvent.wheel(speaker, { deltaY: -30 });
@@ -829,17 +833,17 @@ describe("Sonora volume", () => {
     await advance(COMMIT_DELAY_MS);
     expect(control).toHaveBeenLastCalledWith({ action: "volume", level: 75 });
 
-    fireEvent.pointerDown(bar, { button: 0, clientX: 150 });
-    fireEvent.pointerMove(window, { clientX: 220 });
-    fireEvent.pointerUp(window, { clientX: 220 });
+    fireEvent.pointerDown(slider, { button: 0, clientY: 140 });
+    fireEvent.pointerMove(window, { clientY: 80 });
+    fireEvent.pointerUp(window, { clientY: 80 });
     await settle();
     expect(control).toHaveBeenLastCalledWith({ action: "volume", level: 60 });
     await advance(COMMIT_DELAY_MS);
     expect(control).toHaveBeenCalledTimes(2);
 
-    bar.focus();
-    fireEvent.keyDown(bar, { key: "ArrowRight" });
-    fireEvent.keyDown(bar, { key: "ArrowRight" });
+    slider.focus();
+    fireEvent.keyDown(slider, { key: "ArrowUp" });
+    fireEvent.keyDown(slider, { key: "ArrowUp" });
     expect(level()).toBe("70%");
     await advance(COMMIT_DELAY_MS);
     expect(control).toHaveBeenCalledTimes(3);
@@ -849,16 +853,16 @@ describe("Sonora volume", () => {
   it("labels the value under the pointer on hover and hides it at rest", async () => {
     const slot = await renderPlayer(() => playing({ volume: 70 }));
     fireEvent.pointerEnter(volumeParts(slot).speaker);
-    const bar = slot.getByRole("slider", { name: "Volume" });
-    mockBarTrack(bar);
+    const slider = volumeSlider(slot);
+    mockSliderTrack(slider);
 
-    expect(within(bar).queryByText("70%")).toBeNull();
+    expect(within(slider).queryByText("70%")).toBeNull();
 
-    fireEvent.pointerMove(bar, { clientX: 150 });
-    within(bar).getByText("25%");
+    fireEvent.pointerMove(slider, { clientY: 150 });
+    within(slider).getByText("25%");
 
-    fireEvent.pointerLeave(bar);
-    expect(within(bar).queryByText("25%")).toBeNull();
+    fireEvent.pointerLeave(slider);
+    expect(within(slider).queryByText("25%")).toBeNull();
   });
 
   it("sends a pending level when the speaker unmounts", async () => {

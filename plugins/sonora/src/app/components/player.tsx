@@ -109,7 +109,7 @@ function ErrorRow({
 }
 
 /** Shared by the disclosure and the card, so the two stay identical apart from surface colors. */
-export function NowPlayingBody({ surface }: { surface: PlayerSurface }) {
+export function Player({ surface }: { surface: PlayerSurface }) {
   const { data, track, state, error, isLoading, refetch } = useNowPlaying();
   const { control, seek, errorMessage } = usePlaybackControl();
   const navigate = useBbNavigate();
@@ -198,11 +198,7 @@ export function NowPlayingBody({ surface }: { surface: PlayerSurface }) {
               }}
             >
               {coverUrl === null ? (
-                <Icon
-                  name={SONORA_ICONS.sonora}
-                  aria-hidden="true"
-                  className="size-5"
-                />
+                <Icon name={SONORA_ICONS.sonora} aria-hidden="true" className="size-5" />
               ) : (
                 <img
                   src={coverUrl}
@@ -236,8 +232,8 @@ export function NowPlayingBody({ surface }: { surface: PlayerSurface }) {
             onScrub={setScrub}
             className="min-w-0 flex-1"
             tone={surface}
-            restHeight={4}
-            activeHeight={6}
+            restThickness={4}
+            activeThickness={6}
           />
           <span className="min-w-8 shrink-0 text-right">
             {formatTime(track.duration)}
