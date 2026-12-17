@@ -12,6 +12,7 @@ export const SONORA_ICONS = {
   skipBack: "sonora/skip-back",
   skipForward: "sonora/skip-forward",
   sonora: "sonora/sonora",
+  soundcloud: "sonora/soundcloud",
   spotify: "sonora/spotify",
   subsonic: "sonora/subsonic",
   tidal: "sonora/tidal",

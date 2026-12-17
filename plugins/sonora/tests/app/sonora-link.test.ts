@@ -27,6 +27,10 @@ describe("sonoraTrackLink", () => {
       provider: "youtube",
       link: `https://music.youtube.com/watch?v=${ENCODED_ID}`,
     },
+    {
+      provider: "soundcloud",
+      link: `https://api.soundcloud.com/tracks/${ENCODED_ID}`,
+    },
   ])("builds the $provider track link with an escaped id", ({ provider, link }) => {
     expect(sonoraTrackLink(provider, ID)).toBe(link);
   });

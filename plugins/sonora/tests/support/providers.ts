@@ -43,6 +43,14 @@ export const PROVIDER_BADGES: readonly ProviderBadgeInfo[] = [
     plate: "none",
   },
   {
+    provider: "soundcloud",
+    label: "SoundCloud",
+    icon: "sonora/soundcloud",
+    color: "#FF5500",
+    shape: "round",
+    plate: "surface",
+  },
+  {
     provider: "jellyfin",
     label: "Jellyfin",
     icon: "sonora/jellyfin",

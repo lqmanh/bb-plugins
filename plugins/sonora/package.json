@@ -26,6 +26,7 @@
         "skip-back": "./icons/skip-back.svg",
         "skip-forward": "./icons/skip-forward.svg",
         "sonora": "./icons/sonora.svg",
+        "soundcloud": "./icons/soundcloud.svg",
         "spotify": "./icons/spotify.svg",
         "subsonic": "./icons/subsonic.svg",
         "tidal": "./icons/tidal.svg",

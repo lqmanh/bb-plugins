@@ -62,6 +62,14 @@ const BADGES: Record<string, ProviderBadgeInfo> = {
     shape: "round",
     plate: "none",
   },
+  soundcloud: {
+    provider: "soundcloud",
+    label: "SoundCloud",
+    icon: SONORA_ICONS.soundcloud,
+    color: "#FF5500",
+    shape: "round",
+    plate: "surface",
+  },
   jellyfin: {
     provider: "jellyfin",
     label: "Jellyfin",

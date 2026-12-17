@@ -2,8 +2,8 @@
 const APPLE_LIBRARY_ID = /^[ilrp]\./;
 
 /**
- * The provider page for a track, using Sonora's own share link patterns. A
- * library-only or unsupported track has no link others can open.
+ * The provider link Sonora reads back into a track. A library-only or
+ * unsupported track has none.
  */
 export function sonoraTrackLink(
   provider: string | null,
@@ -24,6 +24,9 @@ export function sonoraTrackLink(
       return `https://tidal.com/browse/track/${encodeURIComponent(trackId)}`;
     case "youtube":
       return `https://music.youtube.com/watch?v=${encodeURIComponent(trackId)}`;
+    case "soundcloud":
+      // The public page needs the artist's and track's names from the URL, which Sonora doesn't report.
+      return `https://api.soundcloud.com/tracks/${encodeURIComponent(trackId)}`;
     default:
       return null;
   }
