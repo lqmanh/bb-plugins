@@ -8,9 +8,9 @@ import {
   type PlaybackControl,
   type SonoraSnapshot,
 } from "../shared/now-playing.ts";
+import { formatTime } from "../shared/time.ts";
 import {
   DEFAULT_BINARY,
-  formatSeekPosition,
   isMeaningfulChange,
   runControl,
   runWatcher,
@@ -25,11 +25,14 @@ export type SonoraPluginDeps = Partial<WatcherDeps>;
 function controlArgs(control: PlaybackControl): string[] {
   switch (control.action) {
     case "seek":
-      return ["seek", formatSeekPosition(control.position)];
+      return ["seek", formatTime(control.position)];
     case "volume":
       return ["volume", String(control.level)];
     case "mute":
       return ["mute", control.muted ? "on" : "off"];
+    // Sonora has no stop command; its pause stops a station.
+    case "stop":
+      return ["pause"];
     default:
       return [control.action];
   }

@@ -1,3 +1,4 @@
+import { RADIO_PROVIDER } from "../../shared/now-playing.ts";
 import { SONORA_ICONS } from "./constants.ts";
 
 export type ProviderBadgeShape = "round" | "square";
@@ -19,7 +20,8 @@ export interface ProviderBadgeInfo {
  * Icons and brand colors come from Simple Icons 16.37.0. Its SVGs are
  * monochrome; each color is the `hex` field in its `data/simple-icons.json`.
  * Subsonic's and Plex's icons and colors come from Sonora's app assets instead,
- * since Simple Icons has no Subsonic and only Plex's wordmark.
+ * since Simple Icons has no Subsonic and only Plex's wordmark. Radio's icon
+ * comes from Hugeicons.
  */
 const BADGES: Record<string, ProviderBadgeInfo> = {
   spotify: {
@@ -91,6 +93,14 @@ const BADGES: Record<string, ProviderBadgeInfo> = {
     label: "Subsonic",
     icon: SONORA_ICONS.subsonic,
     color: "#FFA31A",
+    shape: "round",
+    plate: "surface",
+  },
+  [RADIO_PROVIDER]: {
+    provider: RADIO_PROVIDER,
+    label: "Radio",
+    icon: SONORA_ICONS.radio,
+    color: null,
     shape: "round",
     plate: "surface",
   },

@@ -74,6 +74,14 @@ export const PROVIDER_BADGES: readonly ProviderBadgeInfo[] = [
     shape: "round",
     plate: "surface",
   },
+  {
+    provider: "radio",
+    label: "Radio",
+    icon: "sonora/radio",
+    color: null,
+    shape: "round",
+    plate: "surface",
+  },
 ];
 
 export const NO_BADGE_PROVIDERS = [

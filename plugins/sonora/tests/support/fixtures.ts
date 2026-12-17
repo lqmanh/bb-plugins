@@ -60,6 +60,20 @@ export function playing(overrides: Partial<NowPlaying> = {}): NowPlaying {
   return { ...nowPlaying(), receivedAt: nextReceivedAt(), ...overrides };
 }
 
+/** A radio station naming a song, over an hour in. */
+export function station(overrides: Partial<NowPlaying> = {}): NowPlaying {
+  return playing({
+    track: track({
+      id: "station:https://stream.example/radio",
+      album: "Harbor FM",
+      duration: 0,
+    }),
+    position: 4_530,
+    provider: "radio",
+    ...overrides,
+  });
+}
+
 export type RpcHandler = () => NowPlaying | Promise<NowPlaying>;
 
 export type ControlHandler = (input: PlaybackControl) => null | Promise<null>;

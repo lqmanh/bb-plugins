@@ -214,6 +214,7 @@ describe("Sonora plugin", () => {
       { input: { action: "play" }, args: ["play"] },
       // Pause's unrounded position only feeds the optimistic display, never the CLI.
       { input: { action: "pause", position: 42.75 }, args: ["pause"] },
+      { input: { action: "stop" }, args: ["pause"] },
       { input: { action: "next" }, args: ["next"] },
       { input: { action: "prev" }, args: ["prev"] },
       { input: { action: "volume", level: 65 }, args: ["volume", "65"] },

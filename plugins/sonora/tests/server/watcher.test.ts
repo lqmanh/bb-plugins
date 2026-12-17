@@ -74,15 +74,14 @@ describe("parseCurrentLine", () => {
     expect(parsed.snapshot.volume).toBeNull();
   });
 
-  it("normalizes an empty cover to null", () => {
+  it("normalizes an empty cover and a blank artist", () => {
     const wire = {
       ...snapshot(),
-      track: { ...snapshot().track, cover: "" },
+      track: { ...snapshot().track, cover: "", artists: [""] },
     };
-    const parsed = parseCurrentLine(JSON.stringify(wire));
-    expect(parsed.kind).toBe("snapshot");
-    if (parsed.kind !== "snapshot") return;
-    expect(parsed.snapshot.track.cover).toBeNull();
+    expect(parseCurrentLine(JSON.stringify(wire))).toMatchObject({
+      snapshot: { track: { cover: null, artists: [] } },
+    });
   });
 
   it("rejects malformed JSON, missing required fields, and track: null", () => {
@@ -134,6 +133,17 @@ describe("toNowPlaying", () => {
       origin: { kind: "radio", id: "radio-1", name: null },
     });
     expect(nowPlayingSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("reports a station as radio instead of the signed-in provider", () => {
+    const result = toNowPlaying(
+      snapshot({
+        track: { ...snapshot().track, id: "station:https://stream.example/radio" },
+        provider: "spotify",
+      }),
+      10,
+    );
+    expect(result.provider).toBe("radio");
   });
 
   it("turns a top-level null into running with no track", () => {

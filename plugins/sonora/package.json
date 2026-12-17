@@ -23,11 +23,13 @@
         "deezer": "./icons/deezer.svg",
         "jellyfin": "./icons/jellyfin.svg",
         "plex": "./icons/plex.svg",
+        "radio": "./icons/radio.svg",
         "skip-back": "./icons/skip-back.svg",
         "skip-forward": "./icons/skip-forward.svg",
         "sonora": "./icons/sonora.svg",
         "soundcloud": "./icons/soundcloud.svg",
         "spotify": "./icons/spotify.svg",
+        "stop": "./icons/stop.svg",
         "subsonic": "./icons/subsonic.svg",
         "tidal": "./icons/tidal.svg",
         "volume-high": "./icons/volume-high.svg",
@@ -40,7 +42,7 @@
     "app": "./src/app/index.tsx"
   },
   "dependencies": {
-    "@get-bb/plugin-sdk": "0.6.157",
+    "@get-bb/plugin-sdk": "0.6.255",
     "culori": "^4.0.2",
     "zod": "^4.6.7"
   },

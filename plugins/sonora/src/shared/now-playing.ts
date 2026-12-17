@@ -25,10 +25,16 @@ const coverSchema = z
   .default(null)
   .transform((cover) => (cover === "" ? null : cover));
 
+/** Sonora sends one blank artist for a station that names no song. */
+const artistsSchema = z
+  .array(z.string())
+  .default([])
+  .transform((artists) => artists.filter((artist) => artist.trim() !== ""));
+
 const trackFields = {
   id: z.string().nullable().default(null),
   title: z.string(),
-  artists: z.array(z.string()).default([]),
+  artists: artistsSchema,
   album: z.string().nullable().default(null),
   cover: coverSchema,
   duration: z.number().nonnegative(),
@@ -37,6 +43,13 @@ const trackFields = {
 /** Wire track shape. Unknown fields are stripped; `Track.id` is an Option. */
 export const sonoraTrackSchema = z.object(trackFields);
 export type SonoraTrack = z.infer<typeof sonoraTrackSchema>;
+
+/** Stands in for the provider of a radio station, which belongs to no account. */
+export const RADIO_PROVIDER = "radio";
+
+export function isStation(track: { id: string | null } | null): boolean {
+  return track?.id?.startsWith("station:") ?? false;
+}
 
 const originFields = {
   kind: z.string(),
@@ -98,13 +111,13 @@ export const nowPlayingSchema = z
 export type NowPlaying = z.infer<typeof nowPlayingSchema>;
 
 /**
- * Skips and play take no argument. Pause carries the number of seconds the
- * surface shows, for the optimistic read only; seek carries the target
- * position in whole seconds. Volume carries a 0–100 level. Mute carries the
- * target state; Sonora does not expose its restore level.
+ * Skips, play, and stop take no argument; only stations stop. Pause carries
+ * the number of seconds the surface shows, for the optimistic read only; seek
+ * carries the target position in whole seconds. Volume carries a 0–100 level.
+ * Mute carries the target state; Sonora does not expose its restore level.
  */
 export const playbackControlSchema = z.union([
-  z.object({ action: z.enum(["play", "next", "prev"]) }).strict(),
+  z.object({ action: z.enum(["play", "stop", "next", "prev"]) }).strict(),
   z
     .object({
       action: z.literal("pause"),

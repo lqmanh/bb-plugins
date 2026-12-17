@@ -4,7 +4,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
+  RADIO_PROVIDER,
   emptyNowPlaying,
+  isStation,
   playbackStateSchema,
   sonoraCurrentSchema,
   type NowPlaying,
@@ -14,7 +16,6 @@ import {
   type SonoraSnapshot,
   type SonoraTrack,
 } from "../shared/now-playing.ts";
-import { formatTime } from "../shared/time.ts";
 
 /** The PATH name tried first; macOS bundle paths are only appended after it. */
 export const DEFAULT_BINARY = "sonora";
@@ -126,7 +127,8 @@ export function toNowPlaying(
     volume: snapshot.volume,
     shuffle: snapshot.shuffle,
     repeat: snapshot.repeat,
-    provider: snapshot.provider,
+    // For a station, Sonora names the signed-in service.
+    provider: isStation(snapshot.track) ? RADIO_PROVIDER : snapshot.provider,
     liked: snapshot.liked,
     origin: snapshot.origin ? { ...snapshot.origin } : null,
     receivedAt,
@@ -297,14 +299,6 @@ function defaultDeps(): WatcherDeps {
     exists: existsSync,
     log: () => {},
   };
-}
-
-/**
- * Format whole seconds the way Sonora's `seek` reads a position. A bare number
- * is a percentage, so every time carries at least minutes and seconds.
- */
-export function formatSeekPosition(seconds: number): string {
-  return formatTime(seconds, { hours: true });
 }
 
 interface CommandResult {

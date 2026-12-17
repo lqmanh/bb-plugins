@@ -2,6 +2,7 @@ import { experimental_useRpcMutation } from "@get-bb/plugin-sdk/app";
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  isStation,
   nowPlayingRpcContract,
   type NowPlaying,
   type PlaybackControl,
@@ -16,6 +17,8 @@ export function playbackControlErrorMessage(input: PlaybackControl): string {
       return "Couldn't play.";
     case "pause":
       return "Couldn't pause.";
+    case "stop":
+      return "Couldn't stop.";
     case "next":
       return "Couldn't skip to the next track.";
     case "prev":
@@ -47,9 +50,12 @@ function optimisticNowPlaying(current: NowPlaying, input: PlaybackControl): NowP
 
   switch (input.action) {
     case "play":
-      return { ...base, state: "playing" };
+      // A station connects first, so its clock waits for Sonora.
+      return { ...base, state: isStation(current.track) ? "loading" : "playing" };
     case "pause":
       return { ...base, state: "paused", position: input.position };
+    case "stop":
+      return { ...base, state: "paused", position: 0 };
     case "seek":
       return { ...base, position: input.position };
     case "volume":

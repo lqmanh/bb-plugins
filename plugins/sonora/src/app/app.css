@@ -201,6 +201,50 @@ html[data-sonora-backdrop] #thread-detail-timeline-panel [data-page-scroll-viewp
   }
 }
 
+/* The live line shown for radio stations. */
+.sonora-live-signal {
+  transition: opacity 200ms ease-out;
+}
+
+[data-sonora-live="stopped"] .sonora-live-signal {
+  opacity: 0;
+}
+
+.sonora-live-dot {
+  background-color: #ef4444;
+}
+
+[data-sonora-live="playing"] .sonora-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: inherit;
+  animation: sonora-live-pulse 2s ease-out infinite;
+}
+
+@keyframes sonora-live-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: scale(2.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sonora-live-signal {
+    transition: none;
+  }
+
+  [data-sonora-live="playing"] .sonora-live-dot::after {
+    content: none;
+  }
+}
+
 @keyframes sonora-marquee {
   from {
     transform: translateX(0);

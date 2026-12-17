@@ -26,6 +26,7 @@ import {
   nextReceivedAt,
   OPEN_SONORA_CALL,
   playing,
+  station,
   track,
   type ControlHandler,
   type RpcHandler,
@@ -187,6 +188,15 @@ describe("Sonora now-playing banner", () => {
     expect(seek.className).toContain("absolute");
     expect(seek.className).not.toContain("relative");
     expect(seek.getAttribute("aria-valuenow")).toBe("42");
+  });
+
+  it("shows a station with the live line, its time, and a stop button", async () => {
+    const { slot } = await renderBanner(() => station());
+
+    expect(slot.queryByRole("slider")).toBeNull();
+    expect(slot.getByRole("img", { name: "Live" })).toBeTruthy();
+    expect(slot.getByText("1:15:30")).toBeTruthy();
+    expect(slot.getByRole("button", { name: "Stop" })).toBeTruthy();
   });
 
   it("advances the time with the shared client clock", async () => {

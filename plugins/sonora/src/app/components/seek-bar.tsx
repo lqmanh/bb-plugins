@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { formatTime } from "../lib/playback.ts";
 import { useTrailingCommit } from "../lib/trailing-commit.ts";
@@ -30,6 +30,8 @@ export function SeekBar({ current, duration, onSeek, onScrub, ...rest }: SeekBar
       onSeek(position);
     },
   });
+  // A bar replaced mid-scrub, such as by a station, never ends its preview.
+  useEffect(() => () => onScrub?.(null), [onScrub]);
   // Stable, so a drag's window listeners aren't rebound on every scrub render.
   const handleChange = useCallback(
     (value: number, source: SliderChangeSource) =>

@@ -16,6 +16,15 @@ const SLIDER_TONES = {
   sidebar: { track: "var(--sidebar-border)", fill: "var(--sidebar-foreground)" },
 } as const;
 
+export type SliderTone = keyof typeof SLIDER_TONES;
+
+export function sliderToneStyle(tone: SliderTone): CSSProperties {
+  return {
+    "--sonora-slider-track-color": SLIDER_TONES[tone].track,
+    "--sonora-slider-color": SLIDER_TONES[tone].fill,
+  } as CSSProperties;
+}
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -34,7 +43,7 @@ export interface SliderProps {
   ariaLabel: string;
   className?: string;
   /** Which surface's border and foreground pair the slider draws from. */
-  tone?: keyof typeof SLIDER_TONES;
+  tone?: SliderTone;
   restThickness?: number;
   activeThickness?: number;
   /** The hit band across the track; defaults to activeThickness + 16. */
@@ -212,14 +221,11 @@ export function Slider({
       aria-valuemax={max}
       aria-valuenow={Math.floor(displayed)}
       aria-valuetext={formatLabel(displayed)}
-      style={
-        {
-          width: vertical ? crossAxisSize : undefined,
-          height: vertical ? undefined : crossAxisSize,
-          "--sonora-slider-track-color": SLIDER_TONES[tone].track,
-          "--sonora-slider-color": SLIDER_TONES[tone].fill,
-        } as CSSProperties
-      }
+      style={{
+        width: vertical ? crossAxisSize : undefined,
+        height: vertical ? undefined : crossAxisSize,
+        ...sliderToneStyle(tone),
+      }}
       className={`flex cursor-pointer touch-none select-none ${FOCUS_RING_CLASS_NAME} ${placementClassName} ${className ?? ""}`}
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={handlePointerDown}

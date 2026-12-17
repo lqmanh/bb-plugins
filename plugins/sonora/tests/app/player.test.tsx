@@ -20,6 +20,7 @@ import {
   nextReceivedAt,
   OPEN_SONORA_CALL,
   playing,
+  station,
   track,
   type ControlHandler,
   type RpcHandler,
@@ -620,6 +621,53 @@ describe("Sonora player", () => {
     expect(slot.queryByRole("slider")).toBeNull();
     expect(slot.getAllByText("0:00")).toHaveLength(2);
     expect(slot.getByRole("button", { name: "Pause" })).toBeTruthy();
+  });
+
+  it("shows a station as live, with no seek bar and the bare Sonora link", async () => {
+    const slot = await renderPlayer(() => station());
+
+    expect(slot.queryByRole("slider")).toBeNull();
+    expect(slot.getByRole("img", { name: "Live" }).dataset.sonoraLive).toBe("playing");
+    expect(slot.getByText("LIVE")).toBeTruthy();
+    expect(slot.getByText("1:15:30")).toBeTruthy();
+    await advance(1_000);
+    expect(slot.getByText("1:15:31")).toBeTruthy();
+
+    fireEvent.click(slot.getByRole("button", { name: "Open in Sonora (Radio)" }));
+    expect(slot.navigateCalls).toEqual([BARE_SONORA_CALL]);
+  });
+
+  it("shows a station's own time when it replaces a song mid-drag", async () => {
+    let current = playing();
+    const slot = await renderPlayer(() => current);
+    const slider = slot.getByRole("slider", { name: "Seek" });
+    mockSliderTrack(slider);
+    fireEvent.pointerDown(slider, { button: 0, clientX: 200 });
+
+    current = station();
+    await slot.behavior.experimental_invalidateRpc([NOW_PLAYING_RPC_TAG]);
+    await settle();
+
+    expect(slot.getByText("1:15:30")).toBeTruthy();
+  });
+
+  it("stops a station at zero, then waits for Sonora before counting again", async () => {
+    const control = vi.fn<ControlHandler>(() => new Promise<null>(() => {}));
+    const slot = await renderPlayer(() => station(), control);
+    const line = slot.getByRole("img", { name: "Live" });
+
+    fireEvent.click(slot.getByRole("button", { name: "Stop" }));
+    await settle();
+    expect(control).toHaveBeenLastCalledWith({ action: "stop" });
+    expect(line.dataset.sonoraLive).toBe("stopped");
+    expect(slot.getByText("0:00")).toBeTruthy();
+
+    fireEvent.click(slot.getByRole("button", { name: "Play" }));
+    await settle();
+    await advance(2_000);
+    expect(slot.getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(line.dataset.sonoraLive).toBe("stopped");
+    expect(slot.getByText("0:00")).toBeTruthy();
   });
 
   it("falls back to the Sonora glyph when the cover is missing", async () => {

@@ -5,9 +5,14 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import { type NowPlayingTrack, type PlaybackState } from "../shared/now-playing.ts";
+import {
+  isStation,
+  type NowPlayingTrack,
+  type PlaybackState,
+} from "../shared/now-playing.ts";
 import { CoverBackdrop } from "./components/cover-backdrop.tsx";
 import { LavaCanvas } from "./components/lava-canvas.tsx";
+import { LiveLine } from "./components/live-line.tsx";
 import { MarqueeText } from "./components/marquee.tsx";
 import { OpenSonoraButton } from "./components/open-sonora-button.tsx";
 import { PlaybackControls } from "./components/playback-controls.tsx";
@@ -145,7 +150,13 @@ function BannerContent({
   const { control, seek } = usePlaybackControl();
   const [scrub, setScrub] = useState<number | null>(null);
   const playing = state === "playing";
-  const current = usePlaybackPosition(playing, position, track.duration, receivedAt);
+  const live = isStation(track);
+  const current = usePlaybackPosition(
+    playing,
+    position,
+    live ? Infinity : track.duration,
+    receivedAt,
+  );
   const shown = scrub ?? current;
 
   const artists = track.artists.length > 0 ? track.artists.join(", ") : null;
@@ -202,7 +213,9 @@ function BannerContent({
       </div>
 
       <span className="relative z-10 shrink-0 text-2xs leading-4 tabular-nums text-subtle-foreground">
-        {formatTime(shown)} / {formatTime(track.duration)}
+        {live
+          ? formatTime(shown)
+          : `${formatTime(shown)} / ${formatTime(track.duration)}`}
       </span>
 
       {/* The button box keeps the same 12 px inset as the record on the left. */}
@@ -210,19 +223,28 @@ function BannerContent({
         data-sonora-controls-slot=""
         className="relative z-10 flex shrink-0 items-center pe-3"
       >
-        <PlaybackControls state={state} position={shown} control={control} />
+        <PlaybackControls state={state} position={shown} live={live} control={control} />
       </div>
 
       {/* Inset by the corner radius so the ends aren't clipped; the compact band keeps it off the controls. */}
-      <SeekBar
-        current={shown}
-        duration={track.duration}
-        onSeek={seek}
-        onScrub={setScrub}
-        align="end"
-        crossAxis={8}
-        className="absolute inset-x-2 bottom-0 z-10"
-      />
+      {live ? (
+        <LiveLine
+          playing={playing}
+          tone="banner"
+          thickness={2}
+          className="absolute inset-x-2 bottom-0 z-10 h-2 items-end"
+        />
+      ) : (
+        <SeekBar
+          current={shown}
+          duration={track.duration}
+          onSeek={seek}
+          onScrub={setScrub}
+          align="end"
+          crossAxis={8}
+          className="absolute inset-x-2 bottom-0 z-10"
+        />
+      )}
     </div>
   );
 }

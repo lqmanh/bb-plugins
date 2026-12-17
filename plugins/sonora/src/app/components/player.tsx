@@ -1,6 +1,7 @@
 import { experimental_Icon as Icon, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
+import { isStation } from "../../shared/now-playing.ts";
 import { FOCUS_RING_CLASS_NAME, SONORA_ICONS } from "../lib/constants.ts";
 import { useCoverSource } from "../lib/cover.ts";
 import { cycleDebugProvider, toggleDebugMode, useDebugProvider } from "../lib/debug.ts";
@@ -12,6 +13,7 @@ import { sonoraOpenUrl } from "../lib/sonora-link.ts";
 import { CoverBackdrop } from "./cover-backdrop.tsx";
 import { DebugButton } from "./debug-button.tsx";
 import { LavaCanvas } from "./lava-canvas.tsx";
+import { LiveLine } from "./live-line.tsx";
 import { MarqueeText } from "./marquee.tsx";
 import { OpenSonoraButton } from "./open-sonora-button.tsx";
 import { PlaybackControls } from "./playback-controls.tsx";
@@ -114,10 +116,11 @@ export function Player({ surface }: { surface: PlayerSurface }) {
   const { control, seek, errorMessage } = usePlaybackControl();
   const navigate = useBbNavigate();
   const [scrub, setScrub] = useState<number | null>(null);
+  const live = isStation(track);
   const current = usePlaybackPosition(
     state === "playing",
     data?.position ?? null,
-    track?.duration ?? 0,
+    live ? Infinity : (track?.duration ?? 0),
     data?.receivedAt ?? 0,
   );
   const { cover: coverUrl, onError: handleCoverError } = useCoverSource(
@@ -225,19 +228,38 @@ export function Player({ surface }: { surface: PlayerSurface }) {
         </div>
         <div className="flex items-center gap-2 text-2xs tabular-nums text-subtle-foreground">
           <span className="min-w-8 shrink-0 text-left">{formatTime(shown)}</span>
-          <SeekBar
-            current={shown}
-            duration={track.duration}
-            onSeek={seek}
-            onScrub={setScrub}
-            className="min-w-0 flex-1"
-            tone={surface}
-            restThickness={4}
-            activeThickness={6}
-          />
-          <span className="min-w-8 shrink-0 text-right">
-            {formatTime(track.duration)}
-          </span>
+          {live ? (
+            <>
+              <LiveLine
+                playing={state === "playing"}
+                tone={surface}
+                thickness={4}
+                className="h-[22px] min-w-0 flex-1 items-center"
+              />
+              <span
+                aria-hidden="true"
+                className="shrink-0 text-[10px] font-semibold tracking-wider"
+              >
+                LIVE
+              </span>
+            </>
+          ) : (
+            <>
+              <SeekBar
+                current={shown}
+                duration={track.duration}
+                onSeek={seek}
+                onScrub={setScrub}
+                className="min-w-0 flex-1"
+                tone={surface}
+                restThickness={4}
+                activeThickness={6}
+              />
+              <span className="min-w-8 shrink-0 text-right">
+                {formatTime(track.duration)}
+              </span>
+            </>
+          )}
         </div>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center">
           {data.volume === null ? null : (
@@ -250,6 +272,7 @@ export function Player({ surface }: { surface: PlayerSurface }) {
           <PlaybackControls
             state={state}
             position={shown}
+            live={live}
             control={control}
             className="col-start-2"
           />
