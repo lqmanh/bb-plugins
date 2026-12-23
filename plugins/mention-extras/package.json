@@ -24,6 +24,6 @@
     "@get-bb/plugin-sdk": "0.6.132",
     "@types/better-sqlite3": "^7.6.13",
     "@types/react": "^19.3.0",
-    "hono": "^4.13.16"
+    "hono": "^4.13.28"
   }
 }
