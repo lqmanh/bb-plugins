@@ -22,10 +22,10 @@
     "app": "./app.tsx"
   },
   "devDependencies": {
-    "@get-bb/plugin-sdk": "0.6.132",
-    "@types/better-sqlite3": "^7.6.12",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "hono": "^4.11.9"
+    "@get-bb/plugin-sdk": "0.6.329",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "hono": "^4.13.28"
   }
 }

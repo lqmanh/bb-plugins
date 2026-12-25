@@ -29,7 +29,6 @@ export default definePluginApp((app) => {
   });
   app.slots.experimental_threadContextCardSection({
     id: "now-playing",
-    title: "Sonora",
     group: CONTEXT_CARD_GROUP,
     component: NowPlayingContextCard,
   });

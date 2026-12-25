@@ -43,7 +43,7 @@ if (typeof Element !== "undefined" && typeof Element.prototype.animate !== "func
   Element.prototype.animate = () => fakeAnimation();
 }
 
-if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+if (typeof window !== "undefined") {
   window.matchMedia = fakeMatchMedia;
 }
 

@@ -82,7 +82,12 @@ async function renderBanner(
       control: options.control,
       settings: options.settings,
       composer: {
-        scope: options.scope ?? { kind: "thread", threadId: "thread-1" },
+        scope: options.scope ?? {
+          kind: "thread",
+          threadId: "thread-1",
+          projectId: "project-1",
+          environmentId: null,
+        },
         isRunning: options.isRunning ?? true,
       },
       pluginId: "sonora",

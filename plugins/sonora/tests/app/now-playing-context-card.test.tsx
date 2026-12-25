@@ -25,7 +25,15 @@ async function renderCard(
     {
       nowPlaying: () => playing(),
       settings,
-      composer: { scope: { kind: "thread", threadId: "thread-1" }, isRunning },
+      composer: {
+        scope: {
+          kind: "thread",
+          threadId: "thread-1",
+          projectId: "project-1",
+          environmentId: null,
+        },
+        isRunning,
+      },
     },
   );
 }
