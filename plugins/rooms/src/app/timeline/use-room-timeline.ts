@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState } from "react";
+import { experimental_useRpcQuery, useRpc } from "@get-bb/plugin-sdk/app";
+
+import { roomsRpcContract } from "../../shared/rooms.ts";
+import {
+  mergeNewestPage,
+  mergeOlderPage,
+  selectVisibleTurns,
+  type TimelineState,
+} from "./merge-turns.ts";
+
+export function useRoomTimeline(roomId: string) {
+  const query = experimental_useRpcQuery({
+    contract: roomsRpcContract,
+    method: "timeline",
+    input: { roomId },
+  });
+  const rpc = useRpc<typeof roomsRpcContract>();
+  const [state, setState] = useState<TimelineState | null>(null);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const loadingRef = useRef(false);
+
+  useEffect(() => {
+    if (!query.data) return;
+    const page = query.data;
+    setState((previous) => mergeNewestPage(previous, page));
+  }, [query.data]);
+
+  const loadOlder = async () => {
+    const cursor = state?.cursor;
+    if (!cursor || loadingRef.current) return;
+    loadingRef.current = true;
+    setOlderFailed(false);
+    try {
+      const page = await rpc.call("timeline", { roomId, cursor });
+      setState((previous) => (previous ? mergeOlderPage(previous, page) : previous));
+    } catch {
+      setOlderFailed(true);
+    } finally {
+      loadingRef.current = false;
+    }
+  };
+
+  const threads = new Map(
+    [...(query.data?.room.threads ?? []), ...(query.data?.removedThreads ?? [])].map(
+      (thread) => [thread.threadId, thread],
+    ),
+  );
+
+  return {
+    threads,
+    turns: state && selectVisibleTurns(state, threads),
+    error: query.error?.message,
+    refetch: query.refetch,
+    olderFailed,
+    loadOlder,
+  };
+}
