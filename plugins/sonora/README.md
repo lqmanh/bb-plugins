@@ -22,7 +22,8 @@ Radio stations (Sonora 0.52.0 or later) show a live line and the time listened
 instead of the progress bar, and a stop button instead of pause.
 
 The banner stops moving while the track is paused and hides when the turn ends.
-It is thread-only, so it never appears on the New thread screen.
+It also shows above message boxes that send to several threads, such as Bulk
+reply, while a selected thread works. It never appears on the New thread screen.
 
 ## Development
 

@@ -17,7 +17,7 @@ export default definePluginApp((app) => {
   });
   app.composer.customize({
     id: "now-playing",
-    scopes: ["thread"],
+    scopes: ["thread", "threads"],
     banners: [{ id: "now-playing", chrome: "bare", component: NowPlayingBanner }],
   });
   app.experimental_sidebarFooter.register({

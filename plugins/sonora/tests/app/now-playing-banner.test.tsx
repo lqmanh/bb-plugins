@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, renderHook } from "@testing-library/react";
-import type { PluginComposerScope } from "@get-bb/plugin-sdk/app";
+import type {
+  PluginComposerScope,
+  PluginSidebarThread,
+  PluginSidebarThreadsState,
+} from "@get-bb/plugin-sdk/app";
 import {
   loadPluginApp,
   type CapturedPluginApp,
@@ -55,6 +59,7 @@ async function renderBanner(
     settings?: Record<string, string | number | boolean>;
     isRunning?: boolean;
     scope?: PluginComposerScope;
+    sidebarThreads?: Partial<PluginSidebarThreadsState>;
     control?: ControlHandler;
   } = {},
 ): Promise<{
@@ -90,6 +95,7 @@ async function renderBanner(
         },
         isRunning: options.isRunning ?? true,
       },
+      sidebarThreads: options.sidebarThreads,
       pluginId: "sonora",
     },
   );
@@ -139,12 +145,12 @@ afterEach(() => {
 });
 
 describe("Sonora now-playing banner", () => {
-  it("registers a bare banner scoped to threads", async () => {
+  it("registers a bare banner for threads and multi-thread boxes", async () => {
     const { customization, banner } = await renderBanner(() => playing());
 
     expect(customization).toMatchObject({
       id: "now-playing",
-      scopes: ["thread"],
+      scopes: ["thread", "threads"],
     });
     expect(banner).toMatchObject({ id: "now-playing", chrome: "bare" });
   });
@@ -296,6 +302,30 @@ describe("Sonora now-playing banner", () => {
     });
 
     expect(slot.container.querySelector("[data-sonora-banner]")).toBeNull();
+  });
+
+  it.each([
+    { name: "shows while a selected thread works", working: "thread-1", shown: true },
+    {
+      name: "hides while only another thread works",
+      working: "thread-2",
+      shown: false,
+    },
+  ])("$name in a multi-thread box", async ({ working, shown }) => {
+    const { slot } = await renderBanner(() => playing(), {
+      isRunning: false,
+      scope: {
+        kind: "threads",
+        threadIds: ["thread-1"],
+        projectId: "project-1",
+        environmentId: null,
+      },
+      sidebarThreads: {
+        threads: [{ id: working, status: "active" } as PluginSidebarThread],
+      },
+    });
+
+    expect(slot.container.querySelector("[data-sonora-banner]") !== null).toBe(shown);
   });
 
   it.each([

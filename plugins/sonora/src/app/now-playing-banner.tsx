@@ -1,5 +1,6 @@
 import {
   experimental_Icon as Icon,
+  experimental_useSidebarThreads,
   useComposer,
   useSettings,
 } from "@get-bb/plugin-sdk/app";
@@ -31,6 +32,7 @@ import { sonoraOpenUrl } from "./lib/sonora-link.ts";
 /** Injected as `--sonora-banner-collapse` so the CSS transition matches. */
 const COLLAPSE_MS = 200;
 const DEFAULT_GAP_PX = 8;
+const RUNNING_STATUSES = new Set(["starting", "active", "stopping"]);
 /** The banner sits on a card, so its backdrop wash blends into the card color. */
 const BANNER_BACKDROP_STYLE = {
   "--sonora-backdrop-wash-color": "var(--card)",
@@ -64,12 +66,26 @@ function useCollapse(visible: boolean): { mounted: boolean; open: boolean } {
 }
 
 export function NowPlayingBanner() {
+  const { scope, isRunning } = useComposer();
+  if (scope.kind === "thread") return <Banner running={isRunning} />;
+  if (scope.kind === "threads") return <ThreadsBanner threadIds={scope.threadIds} />;
+  return null;
+}
+
+function ThreadsBanner({ threadIds }: { threadIds: readonly string[] }) {
+  // bb always reports a multi-thread box as not running.
+  const { threads } = experimental_useSidebarThreads();
+  const running = threads.some(
+    (thread) => threadIds.includes(thread.id) && RUNNING_STATUSES.has(thread.status),
+  );
+  return <Banner running={running} />;
+}
+
+function Banner({ running }: { running: boolean }) {
   const { values } = useSettings();
-  const composer = useComposer();
   const settingOn = values?.composerBanner !== false;
-  const inThread = composer.scope.kind === "thread";
   const debug = useDebugMode();
-  const runShown = useRunGrace(composer.isRunning) || debug;
+  const runShown = useRunGrace(running) || debug;
   const { data, track, state } = useNowPlaying(settingOn);
 
   const [lastTrack, setLastTrack] = useState<NowPlayingTrack | null>(track);
@@ -77,7 +93,7 @@ export function NowPlayingBanner() {
     if (track !== null) setLastTrack(track);
   }, [track]);
 
-  const shouldShow = settingOn && inThread && runShown && track !== null;
+  const shouldShow = settingOn && runShown && track !== null;
   const { mounted, open } = useCollapse(shouldShow);
   const displayTrack = track ?? lastTrack;
   const provider = data?.provider ?? null;
