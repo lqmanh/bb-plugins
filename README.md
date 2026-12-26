@@ -7,7 +7,7 @@
   parent thread's queue until you send them.
 - [Mention Extras](plugins/mention-extras): mention more things in the
   composer, such as Tasks dispatch presets.
-- [Rooms](plugins/rooms): empty scaffold.
+- [Rooms](plugins/rooms): talk to several threads in one shared timeline.
 
 ## Layout
 
@@ -18,7 +18,7 @@ bb-plugins/
 ├── plugins/
 │   ├── mention-extras/  # extra composer mentions scaffold
 │   ├── quiet-notices/   # child-notice queue scaffold
-│   ├── rooms/           # Rooms scaffold
+│   ├── rooms/           # Rooms plugin
 │   └── sonora/          # Sonora plugin
 ├── scripts/
 │   └── run-all.sh

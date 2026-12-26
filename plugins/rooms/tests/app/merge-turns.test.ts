@@ -19,9 +19,17 @@ const page = (...turns: RoomTurn[]) => ({ turns, nextCursor: null, completeSince
 describe("merging timeline pages", () => {
   it("replaces a provisional prompt and keeps older turns dropped from the page", () => {
     const old = turn("turn_old", 100);
+    const shared = turn("turn_shared", 150);
     const real = turn("turn_real", 300);
-    const held = state([turn("message:temp", 200), old]);
-    expect(mergeNewestPage(held, page(real)).turns).toEqual([old, real]);
+    const held = state([old, shared, turn("message:temp", 200)]);
+    expect(mergeNewestPage(held, page(shared, real)).turns).toEqual([old, shared, real]);
+  });
+
+  it("starts again from the newest page when a thread's turns no longer connect", () => {
+    const other = { ...turn("turn_other", 150), threadId: "thr_2" };
+    const held = { ...state([turn("turn_old", 100), other]), cursor: "older" };
+    const newest = { ...page(other, turn("turn_new", 300)), nextCursor: "newer" };
+    expect(mergeNewestPage(held, newest)).toEqual(mergeNewestPage(null, newest));
   });
 
   it("replaces a held turn whose start time changed", () => {

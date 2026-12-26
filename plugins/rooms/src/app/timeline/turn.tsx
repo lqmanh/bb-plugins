@@ -21,11 +21,11 @@ function senderName(sender: TurnSender): string {
 export function Turn(props: {
   block: TurnBlock;
   threads: ReadonlyMap<string, RoomThread>;
-  latestTurnIds: ReadonlyMap<string, string>;
+  latestReplyTurnIds: ReadonlyMap<string, string>;
   sendableIds: ReadonlySet<string>;
   onReply: (action: ReplyAction) => void;
 }) {
-  const { block, threads, latestTurnIds, sendableIds, onReply } = props;
+  const { block, threads, latestReplyTurnIds, sendableIds, onReply } = props;
   const promptTurns = block.turns.filter((turn) => turn.promptMessageId !== null);
   const first = promptTurns[0] ?? block.pending[0];
   const waiting = promptTurns.length === 0 ? (block.pending[0] ?? null) : null;
@@ -94,7 +94,7 @@ export function Turn(props: {
           <Reply
             turn={turn}
             thread={thread}
-            isLatest={latestTurnIds.get(turn.threadId) === turn.turnId}
+            isLatest={latestReplyTurnIds.get(turn.threadId) === turn.turnId}
             onReply={
               reply
                 ? replyTo(turn.threadId, reply.messageSeq, thread.title, reply.text, [

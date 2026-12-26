@@ -1,15 +1,12 @@
 import type { ReactNode } from "react";
-import {
-  experimental_Icon as Icon,
-  Markdown,
-  useBbNavigate,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_Icon as Icon, useBbNavigate } from "@get-bb/plugin-sdk/app";
 
 import type { PendingPrompt, RoomThread, RoomTurn } from "../../shared/rooms.ts";
 import { ClampedText } from "../components/clamped-text.tsx";
 import { IconTooltip } from "../components/icon-tooltip.tsx";
 import { ProviderLogo } from "../components/provider-logo.tsx";
 import { Spinner } from "../components/spinner.tsx";
+import { ThreadMarkdown } from "../components/thread-markdown.tsx";
 import { ThreadName } from "../components/thread-name.tsx";
 import { ThreadLink } from "../components/thread-link.tsx";
 import { buttonVariants } from "../components/ui/button";
@@ -125,7 +122,8 @@ export function Reply(props: {
       ) : null}
       {reply ? (
         <ClampedText defaultExpanded={isLatest}>
-          <Markdown
+          <ThreadMarkdown
+            thread={thread}
             content={reply.text}
             experimental_message={{
               id: reply.messageId,

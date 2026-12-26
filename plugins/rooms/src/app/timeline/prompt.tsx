@@ -1,9 +1,5 @@
 import { Fragment, useState } from "react";
-import {
-  experimental_Icon as Icon,
-  Markdown,
-  useBbNavigate,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_Icon as Icon, useBbNavigate } from "@get-bb/plugin-sdk/app";
 
 import type {
   PendingPrompt,
@@ -14,6 +10,7 @@ import type {
 import { ClampedText } from "../components/clamped-text.tsx";
 import { ProviderLogo } from "../components/provider-logo.tsx";
 import { QuoteLine } from "../components/quote-line.tsx";
+import { ThreadMarkdown } from "../components/thread-markdown.tsx";
 import { ThreadName } from "../components/thread-name.tsx";
 import { ThreadLink } from "../components/thread-link.tsx";
 import { GUTTER_CLASS } from "../lib/classes";
@@ -129,7 +126,11 @@ export function Prompt(props: {
           </p>
         ) : (
           <ClampedText>
-            <Markdown content={prompt} className={promptText} />
+            <ThreadMarkdown
+              thread={threads.get(recipients[0]?.threadId ?? "")}
+              content={prompt}
+              className={promptText}
+            />
           </ClampedText>
         )}
       </div>

@@ -25,6 +25,7 @@ export function Room({ roomId }: { roomId: string }) {
     refetch,
     olderFailed,
     loadOlder,
+    dropOlder,
   } = useRoomTimeline(roomId);
   const composers = useComposers();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -72,6 +73,7 @@ export function Room({ roomId }: { roomId: string }) {
         scrollRef={scrollRef}
         olderFailed={olderFailed}
         loadOlder={loadOlder}
+        dropOlder={dropOlder}
       />
       {sendable.length > 0 ? (
         <div className="mx-auto w-full max-w-190 shrink-0 px-6 pb-4">

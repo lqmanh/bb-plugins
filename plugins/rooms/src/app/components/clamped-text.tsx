@@ -17,9 +17,8 @@ export function ClampedText({
   defaultExpanded?: boolean;
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const [choice, setChoice] = useState<boolean | null>(null);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [overflowing, setOverflowing] = useState(false);
-  const expanded = choice ?? defaultExpanded;
 
   useLayoutEffect(() => {
     const content = wrapperRef.current?.firstElementChild;
@@ -34,7 +33,7 @@ export function ClampedText({
   const toggle = () => {
     const wrapper = wrapperRef.current!;
     const top = wrapper.getBoundingClientRect().top;
-    flushSync(() => setChoice(!expanded));
+    flushSync(() => setExpanded(!expanded));
     // The room is anchored to its bottom, so text would otherwise grow upwards.
     wrapper.closest("[data-room-scroll]")!.scrollTop +=
       wrapper.getBoundingClientRect().top - top;

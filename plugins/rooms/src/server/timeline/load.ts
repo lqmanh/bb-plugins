@@ -65,7 +65,7 @@ async function fetchTimelinePage(
   const response = await ctx.bb.sdk.threads.timeline({
     threadId,
     includeNestedRows: true,
-    segmentLimit: 50,
+    segmentLimit: 20,
     ...(cursor
       ? { beforeAnchorSeq: cursor.anchorSeq, beforeAnchorId: cursor.anchorId }
       : {}),
