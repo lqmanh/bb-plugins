@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { PendingPrompt } from "../../shared/rooms.ts";
+import type { PendingPrompt, TurnSender } from "../../shared/rooms.ts";
 import {
   buildRemovedThreads,
   buildRoomSummary,
@@ -17,13 +17,13 @@ import {
 import {
   classifyQueuedPrompt,
   isPendingPromptState,
+  isUserRow,
   type QueuedMessage,
   type RawSender,
   type TimelineRow,
 } from "./senders.ts";
 import { labelFromMetadataRow, labelTurns } from "./labels.ts";
 import {
-  addRoomSteers,
   continuationParents,
   extractTurnsFromTimeline,
   filterTurnsToRoom,
@@ -64,13 +64,20 @@ async function fetchTimelinePage(
 ): Promise<{ rows: TimelineRow[]; olderCursor: TimelineCursorEntry | null }> {
   const response = await ctx.bb.sdk.threads.timeline({
     threadId,
-    includeNestedRows: false,
+    includeNestedRows: true,
     segmentLimit: 50,
     ...(cursor
       ? { beforeAnchorSeq: cursor.anchorSeq, beforeAnchorId: cursor.anchorId }
       : {}),
   });
-  return { rows: response.rows, olderCursor: response.timelinePage.olderCursor };
+  // bb folds messages from agents and bb that joined a running turn into its work.
+  const rows = response.rows.flatMap((row): TimelineRow[] =>
+    row.kind === "turn"
+      ? [{ ...row, children: null }, ...(row.children ?? []).filter(isUserRow)]
+      : [row],
+  );
+  if (cursor === null) rows.push(...response.pendingSteers);
+  return { rows, olderCursor: response.timelinePage.olderCursor };
 }
 
 async function fetchTimelinePages(
@@ -110,10 +117,10 @@ export async function fetchContextTimeline(
   info: ThreadInfo,
   threshold: number,
 ): Promise<ExtractedTurn[]> {
-  const result = await fetchTimelinePages(ctx, info, null, 100, (extracted) =>
+  const { turns } = await fetchTimelinePages(ctx, info, null, 100, (extracted) =>
     extracted.some((turn) => turn.startedAt <= threshold),
   );
-  return addRoomSteers(result.turns, ctx.store.messageRowsForThread(info.id));
+  return turns;
 }
 
 export function membershipByThread(
@@ -208,7 +215,10 @@ async function loadSenderThreads(
     if (sender.kind === "thread") extraThreadIds.add(sender.threadId);
     if (sender.kind === "bb") collectThreadReferenceIds(prompt, extraThreadIds);
   };
-  for (const turn of turns) collect(turn.sender, turn.prompt);
+  for (const turn of turns) {
+    collect(turn.sender, turn.prompt);
+    for (const steer of turn.steers) collect(steer.sender, steer.prompt);
+  }
   if (includeQueued) {
     for (const entry of queuedRows) {
       if (!isPendingPromptState(entry.state)) continue;
@@ -220,6 +230,18 @@ async function loadSenderThreads(
   if (missingExtraThreadIds.length === 0) return;
   const extraThreads = await fetchThreads(ctx, missingExtraThreadIds);
   for (const [threadId, info] of extraThreads) threads.set(threadId, info);
+}
+
+function resolvePrompt(
+  sender: RawSender,
+  prompt: string,
+  threads: ReadonlyMap<string, ThreadInfo>,
+): { sender: TurnSender; prompt: string } {
+  const resolved = resolveSender(sender, threads);
+  return {
+    sender: resolved,
+    prompt: sender.kind === "bb" ? resolveBbPrompt(prompt, threads) : prompt,
+  };
 }
 
 function buildPendingPrompts(
@@ -234,16 +256,13 @@ function buildPendingPrompts(
     const state = entry.state;
     if (!isPendingPromptState(state)) continue;
     const classified = classifyQueuedPrompt(entry);
-    const sender = resolveSender(classified.sender, threads);
+    const resolved = resolvePrompt(classified.sender, classified.prompt, threads);
     const row = ctx.store.messageRowsForQueuedId(entry.id);
     pending.push({
       queuedMessageId: entry.id,
       threadId: entry.threadId,
-      sender,
-      prompt:
-        sender.kind === "bb"
-          ? resolveBbPrompt(classified.prompt, threads)
-          : classified.prompt,
+      sender: resolved.sender,
+      prompt: resolved.prompt,
       state,
       sendAt: entry.sendAt,
       createdAt: entry.createdAt,
@@ -274,10 +293,9 @@ export async function detectFinishedReplies(
   if (!store.hasRoomMessages(threadId)) return false;
   const info = (await fetchThreads(ctx, [threadId])).get(threadId);
   if (!info) return false;
-  const fetched = await fetchTimelinePages(ctx, info, null, 20, (turns) =>
+  const { turns } = await fetchTimelinePages(ctx, info, null, 20, (turns) =>
     turns.some((turn) => turn.state !== "working"),
   );
-  const turns = addRoomSteers(fetched.turns, store.messageRowsForThread(threadId));
   const { roomIds } = labelTurns(ctx, turns);
   let changed = false;
   for (const turn of turns) {
@@ -329,13 +347,7 @@ export async function loadTimeline(
     cursorMap,
   });
 
-  let roomTurns = filterTurnsToRoom(timeline.allTurns, membership);
-  roomTurns = addRoomSteers(
-    roomTurns,
-    [...new Set(roomTurns.map((turn) => turn.threadId))].flatMap((threadId) =>
-      ctx.store.messageRowsForThread(threadId),
-    ),
-  );
+  const roomTurns = filterTurnsToRoom(timeline.allTurns, membership);
   await loadSenderThreads(
     ctx,
     roomTurns,
@@ -343,7 +355,7 @@ export async function loadTimeline(
     mode === "latest",
     threads,
   );
-  const { labels, steerLabels, roomIds } = labelTurns(
+  const { labels, messageLabels, roomIds } = labelTurns(
     ctx,
     roomTurns,
     mode === "latest" ? timeline.pendingQueuedIds : undefined,
@@ -353,9 +365,11 @@ export async function loadTimeline(
   const turns = roomTurns.map((turn) => {
     const resolved = {
       ...turn,
-      sender: resolveSender(turn.sender, threads),
-      prompt:
-        turn.sender.kind === "bb" ? resolveBbPrompt(turn.prompt, threads) : turn.prompt,
+      ...resolvePrompt(turn.sender, turn.prompt, threads),
+      steers: turn.steers.map((steer) => ({
+        ...steer,
+        ...resolvePrompt(steer.sender, steer.prompt, threads),
+      })),
     };
     let readAt = readAtByThread.get(turn.threadId);
     if (readAt === undefined) {
@@ -370,7 +384,7 @@ export async function loadTimeline(
     return toRoomTurn(
       resolved,
       labels.get(turn) ?? null,
-      steerLabels.get(turn) ?? new Map(),
+      messageLabels,
       unread,
       parents.get(turn)?.turnId ?? null,
     );

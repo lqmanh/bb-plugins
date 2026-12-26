@@ -1,5 +1,6 @@
 import type { RoomLabel } from "../shared/rooms.ts";
-import { CONTEXT_MESSAGE_LIMIT, cutContextText } from "./text.ts";
+import { cutContextText } from "../shared/text.ts";
+import { CONTEXT_MESSAGE_LIMIT, CONTEXT_QUOTE_LIMIT } from "./text.ts";
 import type { ExtractedTurn } from "./timeline/turns.ts";
 
 interface ContextThread {
@@ -18,8 +19,7 @@ export function buildRoomContext(args: {
   until?: number;
   alsoSentTo?: ReadonlyArray<string>;
   suppressGroups?: ReadonlySet<string>;
-  labels?: ReadonlyMap<ExtractedTurn, RoomLabel | null>;
-  steerLabels?: ReadonlyMap<ExtractedTurn, Map<string, RoomLabel | null>>;
+  messageLabels: ReadonlyMap<string, RoomLabel | null>;
 }): string {
   const { room, recipientThreadId, quote, cutoff, until } = args;
   const included = (arrivedAt: number): boolean =>
@@ -48,17 +48,10 @@ export function buildRoomContext(args: {
   for (const turn of args.turns) {
     if (turn.threadId === recipientThreadId) continue;
     for (const message of turn.userMessages) {
-      if (
-        message.initiator !== "user" ||
-        message.automation ||
-        !included(message.arrivedAt)
-      ) {
+      if (message.sender.kind !== "user" || !included(message.arrivedAt)) {
         continue;
       }
-      const label =
-        message.messageId === turn.promptMessageId
-          ? args.labels?.get(turn)
-          : args.steerLabels?.get(turn)?.get(message.messageId);
+      const label = args.messageLabels.get(message.messageId);
       if (label?.groupId && args.suppressGroups?.has(label.groupId)) continue;
       const working = turn.state === "working" ? " (still working)" : "";
       addLine(
@@ -98,7 +91,7 @@ export function buildRoomContext(args: {
   }
   if (quote) {
     const ref = `The user quoted @thread:${quote.threadId}#msg=${quote.messageSeq}`;
-    const text = cutContextText(quote.text);
+    const text = cutContextText(quote.text, CONTEXT_QUOTE_LIMIT);
     parts.push(text.length > 0 ? `${ref}: ${text}` : ref);
   }
   if (lines.length > 0) {

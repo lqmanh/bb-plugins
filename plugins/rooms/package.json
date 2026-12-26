@@ -10,7 +10,8 @@
     "build": "bb plugin build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "ui:update": "shadcn add @bb/button @bb/checkbox @bb/input @bb/popover @bb/tooltip --yes --overwrite && cp -R src/components src/lib src/app && rm -r src/components src/lib && prettier --write src/app/components/ui src/app/lib"
   },
   "bb": {
     "name": "Rooms",
@@ -24,7 +25,9 @@
   "dependencies": {
     "@get-bb/plugin-sdk": "0.6.329",
     "@radix-ui/react-checkbox": "^1.4.6",
+    "@radix-ui/react-popover": "^1.5.0",
     "@radix-ui/react-slot": "^1.5.4",
+    "@radix-ui/react-tooltip": "^1.5.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.7.3",
@@ -39,6 +42,7 @@
     "cron-parser": "^5.12.0",
     "hono": "^4.13.28",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "shadcn": "^4.24.1"
   }
 }

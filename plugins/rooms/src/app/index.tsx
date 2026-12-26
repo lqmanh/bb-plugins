@@ -12,7 +12,16 @@ export default definePluginApp((app) => {
     // Unknown name so bb falls back to the plugin's own door icon.
     icon: "RoomsDoor",
     component: RoomsPage,
-    experimental_sidebar: RoomsSidebar,
     experimental_usePageTitle: useRoomsPageTitle,
+  });
+  app.slots.experimental_tab({
+    context: { kind: "nav-panel", panelId: "rooms" },
+    availability: "fixed",
+    id: "rooms",
+    title: "Rooms",
+    // Unknown name so bb falls back to the plugin's own door icon.
+    icon: "RoomsDoor",
+    component: RoomsSidebar,
+    layout: "flush",
   });
 });

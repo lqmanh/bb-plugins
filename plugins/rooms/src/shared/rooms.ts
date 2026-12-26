@@ -12,6 +12,7 @@ const roomThreadSchema = z.strictObject({
   title: z.string(),
   projectId: z.string(),
   providerId: z.string(),
+  environmentId: z.string().nullable(),
   archived: z.boolean(),
   working: z.boolean(),
   needsYou: z.boolean(),
@@ -22,7 +23,6 @@ const roomSummarySchema = z.strictObject({
   id: z.string(),
   name: z.string(),
   open: z.boolean(),
-  lastRecipientThreadIds: z.array(z.string()),
   threads: z.array(roomThreadSchema),
   unread: z.boolean(),
   working: z.boolean(),
@@ -30,16 +30,19 @@ const roomSummarySchema = z.strictObject({
 });
 export type RoomSummary = z.infer<typeof roomSummarySchema>;
 
+const roomQuoteSchema = z.strictObject({
+  threadId: z.string().min(1),
+  messageSeq: z.number().int().nonnegative(),
+  name: z.string(),
+  text: z.string(),
+});
+export type RoomQuote = z.infer<typeof roomQuoteSchema>;
+
 const roomLabelSchema = z.strictObject({
   roomId: z.string(),
   roomName: z.string(),
   groupId: z.string().nullable(),
-  quote: z
-    .strictObject({
-      threadId: z.string(),
-      messageSeq: z.number().int().nonnegative(),
-    })
-    .nullable(),
+  quote: roomQuoteSchema.nullable(),
 });
 export type RoomLabel = z.infer<typeof roomLabelSchema>;
 
@@ -66,9 +69,11 @@ const turnSenderSchema = z.discriminatedUnion("kind", [
 export type TurnSender = z.infer<typeof turnSenderSchema>;
 
 const turnSteerSchema = z.strictObject({
-  text: z.string(),
+  prompt: z.string(),
+  sentAt: z.number(),
   messageId: z.string(),
   messageSeq: z.number().int().nonnegative(),
+  sender: turnSenderSchema,
   label: roomLabelSchema.nullable(),
 });
 
@@ -158,18 +163,19 @@ const sendMessageModeSchema = z.enum([
   "queue-if-active",
 ]);
 
-const quotedMessageRefSchema = z.strictObject({
-  threadId: z.string().min(1),
-  messageSeq: z.number().int().nonnegative(),
-});
-
 const sendMessageInputSchema = z.strictObject({
   roomId: z.string().min(1),
   threadIds: z.array(z.string().min(1)).min(1),
   input: z.array(promptInputPartSchema).min(1),
   mode: sendMessageModeSchema,
   sendAt: z.number().finite().nonnegative().optional(),
-  quote: quotedMessageRefSchema.nullable().optional(),
+  quote: roomQuoteSchema.nullable().optional(),
+  pluginSubmission: z
+    .strictObject({
+      pluginId: z.string(),
+      data: z.json(),
+    })
+    .optional(),
 });
 export type SendMessageInput = z.infer<typeof sendMessageInputSchema>;
 

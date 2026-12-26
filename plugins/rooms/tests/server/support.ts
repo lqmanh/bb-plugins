@@ -3,371 +3,278 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "../../src/server/index.ts";
 import type { QueuedMessage, TimelineRow } from "../../src/server/timeline/senders.ts";
 
-export interface FakeThread {
+interface FakeThread {
   id: string;
-  title: string | null;
-  projectId: string;
-  archivedAt?: number | null;
-  status?: "active" | "idle" | "error" | "pending" | "starting" | "stopping";
+  title: string;
+  archivedAt?: number;
+  status?: "active";
   hasPendingInteraction?: boolean;
 }
 
-interface FakeTimelinePage {
+interface FakePage {
   rows: TimelineRow[];
-  olderCursor?: { anchorSeq: number; anchorId: string } | null;
+  pendingSteers: TimelineRow[];
+  older?: number;
 }
 
-interface FakeQueuedMessage {
-  id: string;
+type FakeQueuedMessage = Pick<QueuedMessage, "id" | "createdAt"> & {
   content?: unknown[];
-  createdAt?: number;
   payload?: unknown;
+};
+
+/** Rows are written without a thread; the fake stamps the one they are set on. */
+function stampThread<T extends TimelineRow>(threadId: string, row: T): T {
+  const stamped = { ...row, threadId, id: `${threadId}:${row.id}` };
+  if (stamped.kind === "turn" && stamped.children) {
+    stamped.children = stamped.children.map((child) => stampThread(threadId, child));
+  }
+  return stamped;
 }
 
-export interface FakeHostOptions {
-  now?: number;
-  threads?: FakeThread[];
-}
-
-function toQueuedMessage(threadId: string, entry: FakeQueuedMessage): QueuedMessage {
-  return {
-    content: entry.content ?? [],
-    createdAt: entry.createdAt ?? 0,
-    id: entry.id,
-    initiator: "user",
-    originPluginId: null,
-    payload: entry.payload ?? { kind: "inline" },
-    sendAt: null,
-    senderThreadId: null,
-    state: "queued",
-    systemNotice: null,
-    threadId,
-  } as unknown as QueuedMessage;
-}
-
-export function createRoomsTestHost(options: FakeHostOptions = {}) {
-  let currentTime = options.now ?? 1_000_000;
-  const threads = new Map<string, FakeThread>();
-  for (const thread of options.threads ?? []) threads.set(thread.id, thread);
-  const latestTimeline = new Map<string, FakeTimelinePage>();
-  const olderTimeline = new Map<string, FakeTimelinePage>();
-  const queuedByThread = new Map<string, FakeQueuedMessage[]>();
-  const messages = new Map<string, Map<number, Record<string, unknown>>>();
+export function createRoomsTestHost() {
+  let currentTime = 1_000;
+  const threads = new Map<string, FakeThread>([
+    ["thr_a", { id: "thr_a", title: "Alpha" }],
+    ["thr_b", { id: "thr_b", title: "Beta" }],
+    ["thr_c", { id: "thr_c", title: "Gamma" }],
+  ]);
+  const pages = new Map<string, FakePage>();
+  const queued = new Map<string, FakeQueuedMessage[]>();
+  const messages = new Map<string, TimelineRow>();
   let nextSequence = 100;
-  let sendHandler: (args: Record<string, unknown>) => unknown = () => ({
-    ok: true,
+  let sendHandler: (args: { threadId: string }) => unknown = () => ({
     delivery: "sent",
     messageSequence: nextSequence++,
   });
-  let timelineGate: (() => Promise<void> | void) | undefined;
+  let commands: unknown[] = [];
+  let timelineGate: () => unknown = () => undefined;
 
-  function timelinePage(
-    threadId: string,
-    cursor: { anchorSeq: number; anchorId: string } | null,
-  ): unknown {
-    const page = cursor
-      ? olderTimeline.get(`${threadId}:${cursor.anchorSeq}:${cursor.anchorId}`)
-      : latestTimeline.get(threadId);
-    return {
-      rows: page?.rows ?? [],
-      timelinePage: { olderCursor: page?.olderCursor ?? null },
-    };
-  }
-
-  let activeHost = createFakePluginHost({
+  let host = createFakePluginHost({
     pluginId: "rooms",
     sdk: {
       threads: {
-        list: async (args: { threadIds?: readonly string[] }) => {
-          const ids = args.threadIds ?? [...threads.keys()];
-          const result: unknown[] = [];
-          for (const id of ids) {
+        list: async ({ threadIds }: { threadIds: readonly string[] }) =>
+          threadIds.flatMap((id) => {
             const thread = threads.get(id);
-            if (!thread) continue;
-            result.push({
-              id: thread.id,
-              title: thread.title,
-              titleFallback: null,
-              projectId: thread.projectId,
-              providerId: "claude",
-              archivedAt: thread.archivedAt ?? null,
-              deletedAt: null,
-              status: thread.status ?? "idle",
-              latestAttentionAt: 0,
-              hasPendingInteraction: thread.hasPendingInteraction ?? false,
-            });
-          }
-          return result;
-        },
-        timeline: async (args: {
-          threadId: string;
-          beforeAnchorSeq?: number;
-          beforeAnchorId?: string;
-        }) => {
-          await Promise.resolve();
-          if (timelineGate) await timelineGate();
-          return timelinePage(
-            args.threadId,
-            args.beforeAnchorId !== undefined && args.beforeAnchorSeq !== undefined
-              ? { anchorSeq: args.beforeAnchorSeq, anchorId: args.beforeAnchorId }
-              : null,
-          );
+            if (!thread) return [];
+            return [
+              {
+                titleFallback: null,
+                projectId: "proj_1",
+                providerId: "claude",
+                environmentId: null,
+                archivedAt: null,
+                deletedAt: null,
+                status: "idle",
+                hasPendingInteraction: false,
+                ...thread,
+              },
+            ];
+          }),
+        timeline: async (args: { threadId: string; beforeAnchorSeq?: number }) => {
+          await timelineGate();
+          const page = pages.get(`${args.threadId}:${args.beforeAnchorSeq ?? "newest"}`);
+          return {
+            rows: page?.rows ?? [],
+            pendingSteers: page?.pendingSteers ?? [],
+            timelinePage: {
+              olderCursor:
+                page?.older === undefined
+                  ? null
+                  : { anchorSeq: page.older, anchorId: `anchor:${page.older}` },
+            },
+          };
         },
         queuedMessages: {
-          list: async (args: { threadId: string }) =>
-            (queuedByThread.get(args.threadId) ?? []).map((entry) =>
-              toQueuedMessage(args.threadId, entry),
-            ),
+          list: async ({ threadId }: { threadId: string }) =>
+            (queued.get(threadId) ?? []).map((entry) => ({
+              content: [],
+              initiator: "user",
+              originPluginId: null,
+              payload: { kind: "inline" },
+              sendAt: null,
+              senderThreadId: null,
+              state: "queued",
+              systemNotice: null,
+              threadId,
+              ...entry,
+            })),
         },
-        message: async (args: { threadId: string; seq: number }) => {
-          const message = messages.get(args.threadId)?.get(args.seq);
+        message: async ({ threadId, seq }: { threadId: string; seq: number }) => {
+          const message = messages.get(`${threadId}:${seq}`);
           if (!message) throw new Error("message_not_found");
-          return { message, before: [], after: [] };
+          return { message };
         },
-        send: async (args: Record<string, unknown>) => sendHandler(args),
+        send: async (args: { threadId: string }) => sendHandler(args),
         markRead: async () => ({ ok: true }),
       },
+      projects: { commands: async () => ({ commands }) },
     } as never,
   });
+  const load = (bb: typeof host.bb) => plugin(bb, { now: () => currentTime });
+  load(host.bb);
 
-  const api = {
+  return {
     get host() {
-      return activeHost;
+      return host;
     },
+    thread: (id: string) => threads.get(id)!,
+    deleteThread: (id: string) => threads.delete(id),
     setNow(value: number) {
       currentTime = value;
     },
-    getThread(id: string): FakeThread | undefined {
-      return threads.get(id);
-    },
-    deleteThreadFromSdk(id: string) {
-      threads.delete(id);
-    },
-    setTimeline(threadId: string, page: FakeTimelinePage) {
-      latestTimeline.set(threadId, page);
-    },
-    setOlderTimeline(
+    /** `page` is the older page behind that cursor, and `older` the cursor after it. */
+    setTimeline(
       threadId: string,
-      cursor: { anchorSeq: number; anchorId: string },
-      page: FakeTimelinePage,
+      rows: TimelineRow[],
+      options: { page?: number; older?: number; pendingSteers?: TimelineRow[] } = {},
     ) {
-      olderTimeline.set(`${threadId}:${cursor.anchorSeq}:${cursor.anchorId}`, page);
+      const stamp = (row: TimelineRow) => stampThread(threadId, row);
+      pages.set(`${threadId}:${options.page ?? "newest"}`, {
+        rows: rows.map(stamp),
+        pendingSteers: (options.pendingSteers ?? []).map(stamp),
+        older: options.older,
+      });
     },
     setQueued(threadId: string, entries: FakeQueuedMessage[]) {
-      queuedByThread.set(threadId, entries);
+      queued.set(threadId, entries);
     },
-    setMessage(threadId: string, seq: number, message: Record<string, unknown>) {
-      let bySeq = messages.get(threadId);
-      if (!bySeq) {
-        bySeq = new Map();
-        messages.set(threadId, bySeq);
-      }
-      bySeq.set(seq, message);
+    setMessage(threadId: string, seq: number, row: TimelineRow) {
+      messages.set(`${threadId}:${seq}`, row);
     },
-    setSendHandler(handler: (args: Record<string, unknown>) => unknown) {
+    setSendHandler(handler: typeof sendHandler) {
       sendHandler = handler;
     },
-    setTimelineGate(gate: (() => Promise<void> | void) | undefined) {
+    setCommands(list: unknown[]) {
+      commands = list;
+    },
+    setTimelineGate(gate: typeof timelineGate) {
       timelineGate = gate;
     },
-    async load() {
-      plugin(activeHost.bb, { now: () => currentTime });
-    },
     async reload() {
-      activeHost = await activeHost.harness.lifecycle.reload((bb) =>
-        plugin(bb, { now: () => currentTime }),
-      );
+      host = await host.harness.lifecycle.reload(load);
     },
-    async callRpc(method: string, input: unknown) {
-      return activeHost.harness.behavior.callRpc(method, input);
-    },
-    async dispose() {
-      await activeHost.harness.lifecycle.dispose();
-    },
-    invalidations() {
-      return activeHost.harness.inspection.experimental_rpcInvalidations;
-    },
+    callRpc: (method: string, input: unknown) =>
+      host.harness.behavior.callRpc(method, input),
+    callsTo: (method: string) =>
+      host.harness.inspection.sdk.callsTo(method as never) as unknown[][],
+    invalidations: () => host.harness.inspection.experimental_rpcInvalidations.length,
+    dispose: () => host.harness.lifecycle.dispose(),
   };
-  return api;
 }
 
-type UserTimelineRow = Extract<TimelineRow, { kind: "conversation"; role: "user" }>;
-type AssistantTimelineRow = Extract<
-  TimelineRow,
-  { kind: "conversation"; role: "assistant" }
->;
-type TurnTimelineRow = Extract<TimelineRow, { kind: "turn" }>;
-type SystemTimelineRow = Extract<TimelineRow, { kind: "system" }>;
+type UserRow = Extract<TimelineRow, { kind: "conversation"; role: "user" }>;
+type AssistantRow = Extract<TimelineRow, { kind: "conversation"; role: "assistant" }>;
+type SystemRow = Extract<TimelineRow, { kind: "system" }>;
+type TurnRow = Extract<TimelineRow, { kind: "turn" }>;
 
-export interface UserRowOptions {
-  threadId?: string;
-  turnId: string | null;
-  seq: number;
-  text: string;
-  at?: number;
-  initiator?: UserTimelineRow["initiator"];
-  senderThreadId?: string | null;
-  systemMessageKind?: UserTimelineRow["systemMessageKind"];
-  systemMessageSubject?: UserTimelineRow["systemMessageSubject"];
-  kind?: UserTimelineRow["turnRequest"]["kind"];
-}
+const base = <T extends string | null>(
+  id: string,
+  turnId: T,
+  seq: number,
+  at: number,
+) => ({
+  id: `${id}:${seq}`,
+  threadId: "thr_a",
+  turnId,
+  sourceSeqStart: seq,
+  sourceSeqEnd: seq,
+  startedAt: at,
+  createdAt: at,
+});
 
-export function userRow(args: UserRowOptions): UserTimelineRow {
-  const threadId = args.threadId ?? "thr_a";
-  const at = args.at ?? 1_000;
+type UserRowOptions = Partial<Omit<UserRow, "kind" | "turnRequest">> &
+  Partial<Pick<UserRow["turnRequest"], "kind" | "status">>;
+
+export function userRow(
+  turnId: string | null,
+  seq: number,
+  at: number,
+  text: string,
+  { kind = "message", status = "accepted", ...rest }: UserRowOptions = {},
+): UserRow {
   return {
-    attachments: null,
-    createdAt: at,
-    id: `${threadId}:user:${args.seq}`,
-    initiator: args.initiator ?? "user",
+    ...base("user", turnId, seq, at),
     kind: "conversation",
-    mentions: [],
-    messageSeq: args.seq,
     role: "user",
-    senderThreadId: args.senderThreadId ?? null,
-    sourceSeqEnd: args.seq,
-    sourceSeqStart: args.seq,
-    startedAt: at,
-    systemMessageKind: args.systemMessageKind ?? "unlabeled",
-    systemMessageSubject: args.systemMessageSubject ?? null,
-    text: args.text,
-    threadId,
-    turnId: args.turnId,
-    turnRequest: {
-      isGrouped: false,
-      kind: args.kind ?? "message",
-      status: "accepted",
-    },
+    messageSeq: seq,
+    text,
+    attachments: null,
+    mentions: [],
+    initiator: "user",
+    senderThreadId: null,
+    systemMessageKind: "unlabeled",
+    systemMessageSubject: null,
+    turnRequest: { isGrouped: false, kind, status },
+    ...rest,
   };
 }
 
-export function assistantRow(args: {
-  threadId?: string;
-  turnId: string | null;
-  seq: number;
-  text: string;
-  at?: number;
-}): AssistantTimelineRow {
-  const threadId = args.threadId ?? "thr_a";
-  const at = args.at ?? 1_000;
+export function assistantRow(
+  turnId: string,
+  seq: number,
+  at: number,
+  text: string,
+): AssistantRow {
   return {
-    attachments: null,
-    createdAt: at,
-    id: `${threadId}:assistant:${args.seq}`,
+    ...base("assistant", turnId, seq, at),
     kind: "conversation",
-    messageSeq: args.seq,
     role: "assistant",
-    sourceSeqEnd: args.seq,
-    sourceSeqStart: args.seq,
-    startedAt: at,
-    text: args.text,
-    threadId,
-    turnId: args.turnId,
+    messageSeq: seq,
+    text,
+    attachments: null,
     turnRequest: null,
   };
 }
 
-export function systemRow(args: {
-  threadId?: string;
-  turnId: string | null;
-  seq: number;
-  title: string;
-  at?: number;
-  detail?: string | null;
-  status?: SystemTimelineRow["status"];
-  systemKind?: "debug" | "error" | "reconnect";
-}): SystemTimelineRow {
-  const threadId = args.threadId ?? "thr_a";
-  const at = args.at ?? 1_000;
+export function errorRow(
+  turnId: string,
+  seq: number,
+  at: number,
+  detail: string,
+): SystemRow {
   return {
-    createdAt: at,
-    detail: args.detail ?? null,
-    id: `${threadId}:system:${args.seq}`,
+    ...base("system", turnId, seq, at),
     kind: "system",
-    sourceSeqEnd: args.seq,
-    sourceSeqStart: args.seq,
-    startedAt: at,
-    status: args.status ?? null,
-    systemKind: args.systemKind ?? "debug",
-    threadId,
-    title: args.title,
-    turnId: args.turnId,
+    systemKind: "error",
+    status: "error",
+    title: "Provider error",
+    detail,
   };
 }
 
-function turnRow(args: {
-  threadId?: string;
-  turnId: string;
-  seq: number;
-  at?: number;
-  end?: number | null;
-  endSeq?: number;
-  status?: TurnTimelineRow["status"];
-}): TurnTimelineRow {
-  const threadId = args.threadId ?? "thr_a";
-  const at = args.at ?? 1_000;
-  const status = args.status ?? "completed";
-  const completedAt =
-    args.end !== undefined ? args.end : status === "pending" ? null : at;
-  return {
-    children: null,
-    completedAt,
-    createdAt: completedAt ?? at,
-    id: `${threadId}:turn:${args.turnId}:${args.seq}`,
-    kind: "turn",
-    sourceSeqEnd: args.endSeq ?? args.seq + 1,
-    sourceSeqStart: args.seq,
-    startedAt: at,
-    status,
-    summaryCount: 0,
-    threadId,
-    turnId: args.turnId,
-  };
-}
-
-interface TurnOptions {
-  end?: number | null;
-  endSeq?: number;
-  status?: TurnTimelineRow["status"];
-  reply?: { seq?: number; at?: number };
-}
-
+/** A turn that ends 100 ms after it starts, unless it is still pending. */
 export function turn(
-  threadId: string,
   turnId: string,
   seq: number,
   at: number,
   prompt: string | null = null,
   reply: string | null = null,
-  options: TurnOptions = {},
+  options: {
+    end?: number;
+    status?: TurnRow["status"];
+    children?: TurnRow["children"];
+    replySeq?: number;
+    replyAt?: number;
+  } = {},
 ): TimelineRow[] {
-  const status = options.status ?? "completed";
-  const end = options.end !== undefined ? options.end : status === "pending" ? null : at;
-  const endSeq = options.endSeq ?? seq + 1;
+  const { status = "completed", replySeq = seq + 1 } = options;
+  const end = status === "pending" ? null : (options.end ?? at + 100);
   const rows: TimelineRow[] = [
-    turnRow({
-      threadId,
-      turnId,
-      seq,
-      at,
-      end,
-      endSeq,
+    {
+      ...base("turn", turnId, seq, at),
+      kind: "turn",
+      sourceSeqEnd: replySeq,
+      completedAt: end,
+      createdAt: end ?? at,
       status,
-    }),
+      summaryCount: 0,
+      children: options.children ?? null,
+    },
   ];
-  if (prompt !== null) {
-    rows.push(userRow({ threadId, turnId, seq, at, text: prompt }));
-  }
+  if (prompt !== null) rows.push(userRow(turnId, seq, at, prompt));
   if (reply !== null) {
-    rows.push(
-      assistantRow({
-        threadId,
-        turnId,
-        seq: options.reply?.seq ?? endSeq,
-        at: options.reply?.at ?? end ?? at,
-        text: reply,
-      }),
-    );
+    rows.push(assistantRow(turnId, replySeq, options.replyAt ?? end ?? at, reply));
   }
   return rows;
 }

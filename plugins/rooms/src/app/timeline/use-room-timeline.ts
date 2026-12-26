@@ -46,10 +46,15 @@ export function useRoomTimeline(roomId: string) {
       (thread) => [thread.threadId, thread],
     ),
   );
+  const turns = state ? selectVisibleTurns(state, threads) : undefined;
 
   return {
+    room: query.data?.room,
+    newestTurns: query.data?.turns ?? [],
+    upToDate: query.data !== undefined && !query.isFetching,
     threads,
-    turns: state && selectVisibleTurns(state, threads),
+    turns,
+    pending: query.data?.pending ?? [],
     error: query.error?.message,
     refetch: query.refetch,
     olderFailed,

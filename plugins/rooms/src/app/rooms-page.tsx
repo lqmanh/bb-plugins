@@ -4,7 +4,7 @@ import { useBbNavigate, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app"
 import { CenteredSpinner, LoadError } from "./components/spinner.tsx";
 import { NEW_ROOM_SUBPATH, ROOMS_PATH } from "./lib/routes.ts";
 import { NewRoom } from "./new-room.tsx";
-import { RoomTimeline } from "./timeline/room-timeline.tsx";
+import { Room } from "./room.tsx";
 import { useRoomsQuery } from "./use-rooms-query.ts";
 
 export function useRoomsPageTitle({ subPath }: PluginNavPanelProps) {
@@ -40,5 +40,5 @@ export function RoomsPage({ subPath }: PluginNavPanelProps) {
       </div>
     );
   }
-  return <RoomTimeline key={subPath} roomId={subPath} />;
+  return <Room key={subPath} roomId={subPath} />;
 }

@@ -84,7 +84,6 @@ export default function plugin(bb: BbPluginApi, overrides: RoomsPluginDeps = {})
       const id = createRoomId();
       store.createRoom({ id, name: input.name, createdAt: at });
       for (const threadId of input.threadIds) store.addMember(id, threadId, at);
-      store.setLastRecipients(id, [input.threadIds[0]!]);
       invalidateRooms(ctx, [id], true);
       return buildRoomSummary(
         ctx,

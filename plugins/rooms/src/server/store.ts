@@ -7,8 +7,7 @@ export const STORE_MIGRATIONS: string[] = [
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    closed_at INTEGER,
-    last_recipient_thread_ids TEXT NOT NULL DEFAULT '[]'
+    closed_at INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS room_members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -32,6 +31,8 @@ export const STORE_MIGRATIONS: string[] = [
     visible_text TEXT NOT NULL,
     quote_thread_id TEXT,
     quote_message_seq INTEGER,
+    quote_name TEXT,
+    quote_text TEXT,
     dispatched_at INTEGER,
     created_at INTEGER NOT NULL
   )`,
@@ -45,7 +46,6 @@ export interface RoomRow {
   name: string;
   createdAt: number;
   closedAt: number | null;
-  lastRecipientThreadIds: string[];
 }
 
 export interface MemberRow {
@@ -66,27 +66,21 @@ export interface MessageMetadataRow {
   visibleText: string;
   quoteThreadId: string | null;
   quoteMessageSeq: number | null;
+  quoteName: string | null;
+  quoteText: string | null;
   dispatchedAt: number | null;
   createdAt: number;
 }
 
-interface RoomDbRow extends Omit<RoomRow, "lastRecipientThreadIds"> {
-  lastRecipientThreadIds: string;
-}
-
-function toRoomRow(row: RoomDbRow): RoomRow {
-  return { ...row, lastRecipientThreadIds: JSON.parse(row.lastRecipientThreadIds) };
-}
-
 const ROOM_SELECT = `SELECT id, name, created_at AS createdAt,
-  closed_at AS closedAt, last_recipient_thread_ids AS lastRecipientThreadIds
-  FROM rooms`;
+  closed_at AS closedAt FROM rooms`;
 const MEMBER_COLUMNS = `id, thread_id AS threadId,
   added_at AS addedAt, removed_at AS removedAt`;
 const MESSAGE_SELECT = `SELECT m.id, m.room_id AS roomId, r.name AS roomName,
   m.thread_id AS threadId, m.group_id AS groupId, m.message_seq AS messageSeq,
   m.queued_message_id AS queuedMessageId, m.visible_text AS visibleText,
   m.quote_thread_id AS quoteThreadId, m.quote_message_seq AS quoteMessageSeq,
+  m.quote_name AS quoteName, m.quote_text AS quoteText,
   m.dispatched_at AS dispatchedAt, m.created_at AS createdAt
   FROM room_messages m JOIN rooms r ON r.id = m.room_id`;
 
@@ -94,17 +88,15 @@ export class RoomsStore {
   constructor(private readonly db: Db) {}
 
   listRooms(): RoomRow[] {
-    return (
-      this.db
-        .prepare(`${ROOM_SELECT} ORDER BY created_at ASC, id ASC`)
-        .all() as RoomDbRow[]
-    ).map(toRoomRow);
+    return this.db
+      .prepare(`${ROOM_SELECT} ORDER BY created_at ASC, id ASC`)
+      .all() as RoomRow[];
   }
 
   getRoom(roomId: string): RoomRow | null {
     const row = this.db.prepare(`${ROOM_SELECT} WHERE id = ?`).get(roomId) as
-      RoomDbRow | undefined;
-    return row ? toRoomRow(row) : null;
+      RoomRow | undefined;
+    return row ?? null;
   }
 
   createRoom(args: { id: string; name: string; createdAt: number }): void {
@@ -132,12 +124,6 @@ export class RoomsStore {
         closedAt ?? null,
         roomId,
       );
-  }
-
-  setLastRecipients(roomId: string, threadIds: ReadonlyArray<string>): void {
-    this.db
-      .prepare("UPDATE rooms SET last_recipient_thread_ids = ? WHERE id = ?")
-      .run(JSON.stringify(threadIds), roomId);
   }
 
   deleteRoom(roomId: string): void {
@@ -245,9 +231,9 @@ export class RoomsStore {
       .prepare(
         `INSERT INTO room_messages (
            room_id, thread_id, group_id, message_seq, queued_message_id,
-           visible_text, quote_thread_id, quote_message_seq, dispatched_at,
-           created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           visible_text, quote_thread_id, quote_message_seq, quote_name,
+           quote_text, dispatched_at, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         args.roomId,
@@ -258,6 +244,8 @@ export class RoomsStore {
         args.visibleText,
         args.quoteThreadId,
         args.quoteMessageSeq,
+        args.quoteName,
+        args.quoteText,
         args.dispatchedAt,
         args.createdAt,
       );

@@ -11,6 +11,7 @@ import {
   refusal,
   requireRoom,
   type ServerContext,
+  type ThreadInfo,
 } from "./threads.ts";
 import { fetchContextTimeline, membershipByThread } from "./timeline/load.ts";
 import { labelTurns } from "./timeline/labels.ts";
@@ -21,6 +22,58 @@ type SendResult = SendMessageOutput[number];
 
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : String(error);
+}
+
+async function withSlashCommand(
+  bb: BbPluginApi,
+  input: SendMessageInput["input"],
+  info: ThreadInfo,
+): Promise<{ input: SendMessageInput["input"]; command: boolean }> {
+  const index = input.findIndex(
+    (entry) => entry.type === "text" && typeof entry.text === "string",
+  );
+  const part = index === -1 ? undefined : input[index];
+  const name = part?.text?.match(/^\/(\S+)(?:\s|$)/)?.[1];
+  if (!part || !name) return { input, command: false };
+  try {
+    const { commands } = await bb.sdk.projects.commands(
+      info.environmentId !== null
+        ? {
+            projectId: info.projectId,
+            provider: info.providerId,
+            environmentId: info.environmentId,
+          }
+        : { projectId: info.projectId, provider: info.providerId },
+    );
+    const found = commands.find((command) => command.name === name);
+    if (!found) return { input, command: false };
+    const command = found.source === "command";
+    const mentions = Array.isArray(part.mentions) ? part.mentions : [];
+    if (mentions.some((mention) => mention?.start === 0)) return { input, command };
+    const next = [...input];
+    next[index] = {
+      ...part,
+      mentions: [
+        ...mentions,
+        {
+          start: 0,
+          end: name.length + 1,
+          resource: {
+            kind: "command",
+            trigger: "/",
+            name,
+            source: found.source,
+            origin: found.origin,
+            label: name,
+            argumentHint: found.argumentHint,
+          },
+        },
+      ],
+    };
+    return { input: next, command };
+  } catch {
+    return { input, command: false };
+  }
 }
 
 export async function sendMessage(
@@ -117,7 +170,7 @@ export async function sendMessage(
     const info = threads.get(member.threadId);
     return info ? [info] : [];
   });
-  const { labels, steerLabels } = labelTurns(ctx, roomTurns);
+  const { messageLabels } = labelTurns(ctx, roomTurns);
   const contexts = new Map<string, string>();
   for (const threadId of validIds) {
     const suppressGroups = new Set<string>();
@@ -136,27 +189,33 @@ export async function sendMessage(
         until: contextBuiltAt,
         alsoSentTo: groupId === null ? [] : validIds.filter((id) => id !== threadId),
         suppressGroups,
-        labels,
-        steerLabels,
+        messageLabels,
       }),
     );
   }
   const visibleText = visiblePromptText(input.input);
-  const contextInput = (context: string) =>
-    [
-      ...input.input,
-      { type: "text" as const, text: context, visibility: "agent-only" as const },
-    ] as unknown as Parameters<BbPluginApi["sdk"]["threads"]["send"]>[0]["input"];
   const sendStartedAt = now();
   await Promise.all(
     validIds.map(async (threadId) => {
       ctx.suppressRead(threadId);
       try {
+        const resolved = await withSlashCommand(bb, input.input, threads.get(threadId)!);
+        const sendInput = resolved.command
+          ? resolved.input
+          : [
+              ...resolved.input,
+              { type: "text", text: contexts.get(threadId)!, visibility: "agent-only" },
+            ];
         const result = await bb.sdk.threads.send({
           threadId,
-          input: contextInput(contexts.get(threadId)!),
+          input: sendInput as unknown as Parameters<
+            BbPluginApi["sdk"]["threads"]["send"]
+          >[0]["input"],
           mode: input.mode,
           ...(input.sendAt !== undefined ? { sendAt: input.sendAt } : {}),
+          ...(input.pluginSubmission !== undefined
+            ? { pluginSubmission: input.pluginSubmission }
+            : {}),
         });
         const at = now();
         const output: SendResult =
@@ -164,27 +223,33 @@ export async function sendMessage(
             ? { threadId, delivery: "queued", queuedMessageId: result.queuedMessage.id }
             : { threadId, delivery: "sent", messageSequence: result.messageSequence };
         resultsById.set(threadId, output);
-        store.insertMessageMetadata({
-          roomId: room.id,
-          threadId,
-          groupId,
-          messageSeq: output.delivery === "sent" ? output.messageSequence : null,
-          queuedMessageId: output.delivery === "queued" ? output.queuedMessageId : null,
-          visibleText,
-          quoteThreadId: quote?.threadId ?? null,
-          quoteMessageSeq: quote?.messageSeq ?? null,
-          dispatchedAt: output.delivery === "sent" ? at : null,
-          createdAt: sendStartedAt,
-        });
-        store.setContextBuiltAt(room.id, threadId, contextBuiltAt);
+        const skip =
+          resolved.command &&
+          output.delivery === "sent" &&
+          output.messageSequence === null;
+        if (!skip) {
+          store.insertMessageMetadata({
+            roomId: room.id,
+            threadId,
+            groupId,
+            messageSeq: output.delivery === "sent" ? output.messageSequence : null,
+            queuedMessageId: output.delivery === "queued" ? output.queuedMessageId : null,
+            visibleText,
+            quoteThreadId: input.quote?.threadId ?? null,
+            quoteMessageSeq: input.quote?.messageSeq ?? null,
+            quoteName: input.quote?.name ?? null,
+            quoteText: input.quote?.text ?? null,
+            dispatchedAt: output.delivery === "sent" ? at : null,
+            createdAt: sendStartedAt,
+          });
+        }
+        if (!resolved.command) store.setContextBuiltAt(room.id, threadId, contextBuiltAt);
       } catch (error) {
         fail(threadId, errorMessage(error));
       }
     }),
   );
   refuseAllFailed();
-  const reached = validIds.filter((id) => resultsById.get(id)?.delivery !== "failed");
-  store.setLastRecipients(room.id, reached);
   invalidateRooms(ctx, [room.id], true);
   return input.threadIds.map((threadId) => resultsById.get(threadId)!);
 }

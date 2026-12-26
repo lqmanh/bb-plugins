@@ -25,7 +25,9 @@ export function mergeNewestPage(
   for (const { threadId, startedAt } of page.turns) {
     oldest.set(threadId, Math.min(startedAt, oldest.get(threadId) ?? startedAt));
   }
+  const pageKeys = new Set(page.turns.map(turnKey));
   const kept = previous.turns.filter((turn) => {
+    if (pageKeys.has(turnKey(turn))) return false;
     const at = oldest.get(turn.threadId);
     return (
       at === undefined || (!turn.turnId.startsWith("message:") && turn.startedAt < at)

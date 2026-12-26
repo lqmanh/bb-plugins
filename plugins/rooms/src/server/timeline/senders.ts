@@ -90,10 +90,13 @@ function classifySystemMessage(args: {
   return { sender: rawSender("bb"), prompt: generalBbText(text) };
 }
 
+export function isUserRow(row: TimelineRow): row is UserRow {
+  return row.kind === "conversation" && row.role === "user";
+}
+
 export interface PromptClassification {
   sender: RawSender;
   prompt: string;
-  automation: boolean;
 }
 
 function classifyPrompt(args: {
@@ -106,12 +109,11 @@ function classifyPrompt(args: {
 }): PromptClassification {
   const { text, initiator, senderThreadId, originPluginId } = args;
   if (initiator === "system") {
-    const classified = classifySystemMessage({
+    return classifySystemMessage({
       kind: args.systemKind,
       subject: args.systemSubject,
       text,
     });
-    return { ...classified, automation: false };
   }
   const header = splitBbHeader(text);
   if (initiator === "agent") {
@@ -120,19 +122,17 @@ function classifyPrompt(args: {
       return {
         sender: { kind: "thread", threadId, threadName: null },
         prompt: header.kind === "agent" ? header.rest : text,
-        automation: false,
       };
     }
-    return { sender: rawSender("bb"), prompt: oneLine(text), automation: false };
+    return { sender: rawSender("bb"), prompt: oneLine(text) };
   }
   if (header.kind === "automation" || originPluginId === "automations") {
     return {
       sender: rawSender("automation"),
       prompt: header.kind === "automation" ? header.rest : text,
-      automation: true,
     };
   }
-  return { sender: rawSender("user"), prompt: text, automation: false };
+  return { sender: rawSender("user"), prompt: text };
 }
 
 export function classifyPromptRow(row: UserRow): PromptClassification {
@@ -148,7 +148,7 @@ export function classifyPromptRow(row: UserRow): PromptClassification {
 
 export function classifyQueuedPrompt(entry: QueuedMessage): PromptClassification {
   if (entry.payload.kind === "retry") {
-    return { sender: rawSender("bb"), prompt: "", automation: false };
+    return { sender: rawSender("bb"), prompt: "" };
   }
   const content = entry.content;
   const text = visiblePromptText(content);

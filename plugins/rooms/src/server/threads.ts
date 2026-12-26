@@ -24,6 +24,7 @@ export interface ThreadInfo {
   title: string;
   projectId: string;
   providerId: string;
+  environmentId: string | null;
   archived: boolean;
   status: string;
   hasPendingInteraction: boolean;
@@ -45,6 +46,7 @@ function toRoomThread(info: ThreadInfo): RoomThread {
     title: info.title,
     projectId: info.projectId,
     providerId: info.providerId,
+    environmentId: info.environmentId,
     archived: info.archived,
     working: !info.archived && isWorkingStatus(info.status),
     needsYou: !info.archived && info.hasPendingInteraction,
@@ -96,6 +98,7 @@ export async function fetchThreads(
         }),
         projectId: entry.projectId,
         providerId: entry.providerId,
+        environmentId: entry.environmentId,
         archived: entry.archivedAt !== null,
         status: entry.status,
         hasPendingInteraction: entry.hasPendingInteraction,
@@ -193,23 +196,10 @@ export function buildRoomSummary(
       (lastMessagedAt.get(right.threadId) ?? Number.NEGATIVE_INFINITY) -
       (lastMessagedAt.get(left.threadId) ?? Number.NEGATIVE_INFINITY),
   );
-  const byId = new Map(entries.map((entry) => [entry.threadId, entry]));
-  const saved = room.lastRecipientThreadIds.filter((id) => {
-    const entry = byId.get(id);
-    return entry !== undefined && !entry.archived;
-  });
-  const lastRecipientThreadIds =
-    saved.length > 0
-      ? saved
-      : entries
-          .filter((entry) => !entry.archived)
-          .slice(0, 1)
-          .map((entry) => entry.threadId);
   return {
     id: room.id,
     name: room.name,
     open: room.closedAt === null,
-    lastRecipientThreadIds,
     threads: entries,
     unread: ctx.store.hasUnreadInRoom(room.id),
     working: entries.some((entry) => entry.working),

@@ -14,6 +14,7 @@ import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
 import { Input } from "./components/ui/input";
 import { ROOMS_PATH } from "./lib/routes.ts";
+import { ROW_CLASS } from "./lib/classes.ts";
 import { cn } from "./lib/utils";
 import { useRoomsQuery } from "./use-rooms-query.ts";
 
@@ -66,7 +67,7 @@ export function NewRoom() {
     <div className="h-full overflow-y-auto bg-background text-foreground">
       <form
         onSubmit={submit}
-        className="mx-auto flex w-full max-w-[512px] flex-col gap-4 px-6 py-8"
+        className="mx-auto flex w-full max-w-128 flex-col gap-4 px-6 py-8"
       >
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-2">
@@ -96,7 +97,8 @@ export function NewRoom() {
                 <label
                   key={thread.id}
                   className={cn(
-                    "flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-state-hover",
+                    ROW_CLASS,
+                    "min-h-10 py-1",
                     selectedIds.includes(thread.id) && "bg-state-hover",
                   )}
                 >

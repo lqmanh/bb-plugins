@@ -9,7 +9,12 @@ export function labelFromMetadataRow(row: MessageMetadataRow): RoomLabel {
     groupId: row.groupId,
     quote:
       row.quoteThreadId !== null && row.quoteMessageSeq !== null
-        ? { threadId: row.quoteThreadId, messageSeq: row.quoteMessageSeq }
+        ? {
+            threadId: row.quoteThreadId,
+            messageSeq: row.quoteMessageSeq,
+            name: row.quoteName ?? "",
+            text: row.quoteText ?? "",
+          }
         : null,
   };
 }
@@ -20,12 +25,12 @@ export function labelTurns(
   pendingQueuedIds?: ReadonlySet<string>,
 ): {
   labels: Map<ExtractedTurn, RoomLabel | null>;
-  steerLabels: Map<ExtractedTurn, Map<string, RoomLabel | null>>;
+  messageLabels: Map<string, RoomLabel | null>;
   roomIds: Map<ExtractedTurn, Set<string>>;
 } {
   const metadataByThread = new Map<string, MessageMetadataRow[]>();
   const labels = new Map<ExtractedTurn, RoomLabel | null>();
-  const steerLabels = new Map<ExtractedTurn, Map<string, RoomLabel | null>>();
+  const messageLabels = new Map<string, RoomLabel | null>();
   const roomIds = new Map<ExtractedTurn, Set<string>>();
   const parents = continuationParents(turns);
   for (const turn of turns) {
@@ -34,7 +39,6 @@ export function labelTurns(
       metadata = ctx.store.messageRowsForThread(turn.threadId);
       metadataByThread.set(turn.threadId, metadata);
     }
-    const messageLabels = new Map<string, RoomLabel | null>();
     const turnRooms = new Set<string>();
     for (const message of turn.userMessages) {
       const direct = metadata.find((row) => row.messageSeq === message.messageSeq);
@@ -86,15 +90,6 @@ export function labelTurns(
           ? (messageLabels.get(turn.promptMessageId) ?? null)
           : null,
     );
-    steerLabels.set(
-      turn,
-      new Map(
-        turn.steers.map((steer) => [
-          steer.messageId,
-          messageLabels.get(steer.messageId) ?? null,
-        ]),
-      ),
-    );
   }
-  return { labels, steerLabels, roomIds };
+  return { labels, messageLabels, roomIds };
 }

@@ -7,41 +7,36 @@ import {
 } from "../../src/app/timeline/merge-turns.ts";
 import type { RoomTurn } from "../../src/shared/rooms.ts";
 
-const turn = (turnId: string, startedAt: number, threadId = "thr_1") =>
-  ({ threadId, turnId, startedAt }) as unknown as RoomTurn;
+const turn = (turnId: string, startedAt: number) =>
+  ({ threadId: "thr_1", turnId, startedAt }) as unknown as RoomTurn;
+const state = (turns: RoomTurn[], completeSince: number | null = null) => ({
+  turns,
+  cursor: null,
+  completeSince,
+});
+const page = (...turns: RoomTurn[]) => ({ turns, nextCursor: null, completeSince: null });
 
-describe("merge-turns", () => {
+describe("merging timeline pages", () => {
   it("replaces a provisional prompt and keeps older turns dropped from the page", () => {
     const old = turn("turn_old", 100);
-    const provisional = turn("message:temp", 200);
     const real = turn("turn_real", 300);
-    const state = { turns: [provisional, old], cursor: null, completeSince: null };
+    const held = state([turn("message:temp", 200), old]);
+    expect(mergeNewestPage(held, page(real)).turns).toEqual([old, real]);
+  });
 
-    const result = mergeNewestPage(state, {
-      turns: [real],
-      nextCursor: null,
-      completeSince: null,
-    });
-
-    expect(result.turns.map((t) => t.turnId)).toEqual(["turn_old", "turn_real"]);
+  it("replaces a held turn whose start time changed", () => {
+    const finished = turn("turn_run", 200);
+    const held = state([turn("turn_run", 100)]);
+    expect(mergeNewestPage(held, page(finished)).turns).toEqual([finished]);
   });
 
   it("hides turns before completeSince until an older page arrives", () => {
     const old = turn("turn_old", 100);
     const recent = turn("turn_recent", 300);
-    const state = { turns: [old, recent], cursor: "cursor-1", completeSince: 250 };
-    const ids = new Set(["thr_1"]);
-
-    expect(selectVisibleTurns(state, ids).map((t) => t.turnId)).toEqual(["turn_recent"]);
-
-    const older = mergeOlderPage(state, {
-      turns: [old],
-      nextCursor: null,
-      completeSince: null,
-    });
-    expect(selectVisibleTurns(older, ids).map((t) => t.turnId)).toEqual([
-      "turn_old",
-      "turn_recent",
-    ]);
+    const held = state([old, recent], 250);
+    const threads = new Set(["thr_1"]);
+    expect(selectVisibleTurns(held, threads)).toEqual([recent]);
+    const older = mergeOlderPage(held, page(old));
+    expect(selectVisibleTurns(older, threads)).toEqual([old, recent]);
   });
 });

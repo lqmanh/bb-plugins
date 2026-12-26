@@ -2,6 +2,7 @@ import type { RoomLabel, RoomTurn, TurnSender } from "../../shared/rooms.ts";
 import { oneLine } from "../text.ts";
 import {
   classifyPromptRow,
+  isUserRow,
   rawSender,
   type AssistantRow,
   type PromptClassification,
@@ -19,12 +20,20 @@ export interface MembershipInterval {
 
 export interface ExtractedUserMessage {
   text: string;
+  prompt: string;
+  sender: RawSender;
   messageId: string;
   messageSeq: number;
   arrivedAt: number;
-  initiator: "user" | "agent" | "system";
   kind: "message" | "steer";
-  automation: boolean;
+}
+
+export interface ExtractedSteer {
+  prompt: string;
+  sentAt: number;
+  messageId: string;
+  messageSeq: number;
+  sender: RawSender;
 }
 
 export interface ExtractedTurn {
@@ -39,9 +48,7 @@ export interface ExtractedTurn {
   prompt: string;
   promptMessageId: string | null;
   promptMessageSeq: number | null;
-  sourceSeqStart: number;
-  sourceSeqEnd: number;
-  steers: Array<{ text: string; messageId: string; messageSeq: number }>;
+  steers: ExtractedSteer[];
   userMessages: ExtractedUserMessage[];
   finalReply: {
     text: string;
@@ -64,54 +71,24 @@ export function continuationParents(
   return parents;
 }
 
-interface StoredRoomMessage {
-  threadId: string;
-  messageSeq: number | null;
-  visibleText: string;
-  createdAt: number;
+function steersFromMessages(
+  messages: ReadonlyArray<ExtractedUserMessage>,
+  promptMessageId: string | null,
+): ExtractedSteer[] {
+  return messages
+    .filter((message) => message.messageId !== promptMessageId)
+    .map(({ prompt, arrivedAt, messageId, messageSeq, sender }) => ({
+      prompt,
+      sentAt: arrivedAt,
+      messageId,
+      messageSeq,
+      sender,
+    }));
 }
 
-export function addRoomSteers(
-  turns: ReadonlyArray<ExtractedTurn>,
-  rows: ReadonlyArray<StoredRoomMessage>,
-): ExtractedTurn[] {
-  return turns.map((turn) => {
-    const visibleSeqs = new Set(turn.userMessages.map((message) => message.messageSeq));
-    const added: ExtractedUserMessage[] = [];
-    for (const row of rows) {
-      if (row.threadId !== turn.threadId || row.messageSeq === null) continue;
-      const seq = row.messageSeq;
-      if (seq < turn.sourceSeqStart || seq > turn.sourceSeqEnd) continue;
-      if (visibleSeqs.has(seq)) continue;
-      visibleSeqs.add(seq);
-      added.push({
-        text: row.visibleText,
-        messageId: `${turn.threadId}:user:${seq}`,
-        messageSeq: seq,
-        arrivedAt: row.createdAt,
-        initiator: "user",
-        kind: "steer",
-        automation: false,
-      });
-    }
-    if (added.length === 0) return turn;
-    const userMessages = [...turn.userMessages, ...added].sort(
-      (left, right) =>
-        left.messageSeq - right.messageSeq ||
-        left.messageId.localeCompare(right.messageId),
-    );
-    return {
-      ...turn,
-      userMessages,
-      steers: userMessages
-        .filter((message) => message.messageId !== turn.promptMessageId)
-        .map(({ text, messageId, messageSeq }) => ({ text, messageId, messageSeq })),
-    };
-  });
-}
-
-type ResolvedExtractedTurn = Omit<ExtractedTurn, "sender"> & {
+type ResolvedExtractedTurn = Omit<ExtractedTurn, "sender" | "steers"> & {
   sender: TurnSender;
+  steers: Array<Omit<ExtractedSteer, "sender"> & { sender: TurnSender }>;
 };
 
 interface TurnMeta {
@@ -119,11 +96,6 @@ interface TurnMeta {
   startedAt: number;
   completedAt: number | null;
   sourceSeqStart: number;
-  sourceSeqEnd: number;
-}
-
-function isUserRow(row: TimelineRow): row is UserRow {
-  return row.kind === "conversation" && row.role === "user";
 }
 
 function isAssistantRow(row: TimelineRow): row is AssistantRow {
@@ -155,7 +127,6 @@ function mergeTurnMeta(meta: TurnMeta | undefined, row: TurnRow): TurnMeta {
     sourceSeqStart: meta
       ? Math.min(meta.sourceSeqStart, row.sourceSeqStart)
       : row.sourceSeqStart,
-    sourceSeqEnd: meta ? Math.max(meta.sourceSeqEnd, row.sourceSeqEnd) : row.sourceSeqEnd,
   };
 }
 
@@ -182,12 +153,12 @@ function buildUserEntry(row: UserRow): DraftUserEntry {
     classified,
     message: {
       text: row.text,
+      prompt: classified.prompt,
+      sender: classified.sender,
       messageId: row.id,
       messageSeq: row.messageSeq,
       arrivedAt: row.createdAt,
-      initiator: row.initiator,
       kind: row.turnRequest.kind === "steer" ? "steer" : "message",
-      automation: classified.automation,
     },
   };
 }
@@ -231,17 +202,14 @@ export function extractTurnsFromTimeline(args: {
 
     let earliestStartedAt = Number.POSITIVE_INFINITY;
     let earliestSeq = Number.POSITIVE_INFINITY;
-    let latestSeq = Number.NEGATIVE_INFINITY;
     let lastArrival = 0;
     for (const row of groupRows) {
       earliestStartedAt = Math.min(earliestStartedAt, row.startedAt);
       earliestSeq = Math.min(earliestSeq, row.sourceSeqStart);
-      latestSeq = Math.max(latestSeq, row.sourceSeqEnd);
       lastArrival = Math.max(lastArrival, row.createdAt);
     }
     const startedAt = meta?.startedAt ?? root?.arrivedAt ?? earliestStartedAt;
     const sourceSeqStart = meta?.sourceSeqStart ?? earliestSeq;
-    const sourceSeqEnd = meta?.sourceSeqEnd ?? latestSeq;
 
     return {
       turnId,
@@ -255,7 +223,6 @@ export function extractTurnsFromTimeline(args: {
       errorText,
       startedAt,
       sourceSeqStart,
-      sourceSeqEnd,
       lastArrival,
     };
   });
@@ -340,11 +307,7 @@ export function extractTurnsFromTimeline(args: {
       prompt: classified?.prompt ?? "",
       promptMessageId: root?.messageId ?? null,
       promptMessageSeq: root?.messageSeq ?? null,
-      sourceSeqStart: item.sourceSeqStart,
-      sourceSeqEnd: item.sourceSeqEnd,
-      steers: userMessages
-        .filter((message) => message !== root)
-        .map(({ text, messageId, messageSeq }) => ({ text, messageId, messageSeq })),
+      steers: steersFromMessages(userMessages, root?.messageId ?? null),
       userMessages,
       finalReply,
     };
@@ -372,9 +335,9 @@ export function filterTurnsToRoom<
 export function toRoomTurn(
   turn: ResolvedExtractedTurn,
   label: RoomLabel | null,
-  steerLabels: ReadonlyMap<string, RoomLabel | null> = new Map(),
-  unread = false,
-  continues: string | null = null,
+  messageLabels: ReadonlyMap<string, RoomLabel | null>,
+  unread: boolean,
+  continues: string | null,
 ): RoomTurn {
   return {
     threadId: turn.threadId,
@@ -391,7 +354,7 @@ export function toRoomTurn(
     promptMessageSeq: turn.promptMessageSeq,
     steers: turn.steers.map((steer) => ({
       ...steer,
-      label: steerLabels.get(steer.messageId) ?? null,
+      label: messageLabels.get(steer.messageId) ?? null,
     })),
     finalReply: turn.finalReply
       ? {

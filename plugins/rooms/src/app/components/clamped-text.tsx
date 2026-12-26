@@ -5,7 +5,7 @@ import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 
-const fade = "[mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]";
+const fade = "[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]";
 // Same as max-h-48. Needed as a number to measure text that is already open.
 const maxHeight = 192;
 
